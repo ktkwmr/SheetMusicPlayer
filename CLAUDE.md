@@ -14,7 +14,7 @@
 
 ## このアプリの値
 - スラッグ: `sheetmusicplayer` / ドメイン: `ktkwmr.com` / 言語: en（既定）+ ja（`/ja/`）
-- 運営者: ktkwmr / 問い合わせ: GitHub Issues
+- 運営者: ktkwmr / 問い合わせ: ktkwmrdev@gmail.com（公開用）・GitHub Issues
 - Cloudflare Web Analytics token: `5c53079cb9a64d819d1ca53e8533ca63`（ほかのアプリと同じサイト）
 - ホスティング: Cloudflare Workers 静的アセット。ドメインの 4 つ目のアプリなので、別 Worker に Route `ktkwmr.com/sheetmusicplayer*` だけを割り当てる（ベースライン §0 の A）。
   ドメイン直下（`/` のトップページ、`robots.txt`、ルートの `sitemap.xml`、ルートの 404）は別リポジトリ `ktkwmr/ktkwmr.com`（Worker `ktkwmr-home`、ルート `ktkwmr.com/*`）にある。ほかのアプリには依存しない。このアプリの sitemap は `/sheetmusicplayer/sitemap.xml`。

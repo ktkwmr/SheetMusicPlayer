@@ -90,7 +90,7 @@ export default {
 <p>We do not collect personal information that identifies you, and we do not sell or provide it to third parties, except where required by law.</p>
 
 <h2 id="contact">8. Contact</h2>
-<p>For questions about this policy, please open an issue on <a href="${ISSUES}" rel="noopener">GitHub Issues</a>. See <a href="../about/">about this site</a> for the operator.</p>
+<p>For questions about this policy, please email <a href="mailto:ktkwmrdev@gmail.com">ktkwmrdev@gmail.com</a> or open an issue on <a href="${ISSUES}" rel="noopener">GitHub Issues</a>. See <a href="../about/">about this site</a> for the operator.</p>
 
 <h2 id="changes">9. Changes to this policy</h2>
 <p>We may update this policy when the site changes, for example when we add or remove a service. The updated policy applies from the time it is posted on this page.</p>
@@ -174,7 +174,7 @@ export default {
 <p>本サイトは、個人を特定できる情報を収集していません。法令に基づく場合を除き、個人情報を第三者に販売・提供することはありません。</p>
 
 <h2 id="contact">8. お問い合わせ</h2>
-<p>本ポリシーについてのご質問は、<a href="${ISSUES}" rel="noopener">GitHub の Issues</a> にお寄せください。運営者については<a href="../about/">運営者情報</a>をご覧ください。</p>
+<p>本ポリシーについてのご質問は、メール（<a href="mailto:ktkwmrdev@gmail.com">ktkwmrdev@gmail.com</a>）か <a href="${ISSUES}" rel="noopener">GitHub の Issues</a> にお寄せください。運営者については<a href="../about/">運営者情報</a>をご覧ください。</p>
 
 <h2 id="changes">9. 改定</h2>
 <p>サービスの追加・終了など本サイトの変更に合わせて、本ポリシーを改定することがあります。改定後のポリシーは、このページに掲載した時点から適用されます。</p>
