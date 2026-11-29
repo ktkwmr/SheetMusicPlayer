@@ -62,18 +62,18 @@ file / photo ──► page canvas (PDF.js for PDF) ──► RGBA pixels
 ```
 
 - homr's segmentation model and encoder are **quantized to int8** (57→14 MB and 52→15 MB). On the six test scores the results were exactly the same as with the original models, and reading was faster. The decoder is already int8 and is split into two files (Cloudflare Workers serves files up to 25 MiB).
-- `public/_headers` sets **cross-origin isolation** (COOP `same-origin` + COEP `credentialless`) so onnxruntime-web can use several threads. **For now the engine runs on one thread**: with more, the first model run never finishes when it is called from Python through JSPI (under investigation).
+- **The engine runs on one thread** (with more, the first model run never finishes when it is called from Python through JSPI; under investigation). One thread works without SharedArrayBuffer, so the site is **not** cross-origin isolated (no COOP / COEP): under COEP the browser would not show the Google AdSense ad frames.
 - homr の分割モデルとエンコーダーは **int8 に量子化**（57→14MB、52→15MB）。6 つのテスト楽譜で元のモデルと結果が完全に一致し、速くなった。デコーダーは元から int8 で、Cloudflare Workers の 1 ファイル 25MiB の制限に合わせて 2 つに分割。
-- `public/_headers` で **cross-origin isolation**（COOP `same-origin` + COEP `credentialless`）を有効にしている（onnxruntime-web を複数スレッドで動かすため）。ただし**今は 1 スレッドで動かしている**。複数スレッドにすると、Python から JSPI 経由で呼んだときに最初のモデルの実行が終わらなくなる（調査中）。
+- **エンジンは 1 スレッドで動かしている**（複数スレッドにすると、Python から JSPI 経由で呼んだときに最初のモデルの実行が終わらなくなる。調査中）。1 スレッドなら SharedArrayBuffer は要らないので、**cross-origin isolation（COOP / COEP）は使っていない**（COEP があると Google AdSense の広告の枠が表示されない）。
 
 ## Privacy / プライバシー
 
-- The photos, images, and PDFs you open are read only in your browser and are never sent to a server. Camera photos are not saved. The app has no accounts or ads.
+- The photos, images, and PDFs you open are read only in your browser and are never sent to a server. Camera photos are not saved. The app has no accounts. The app screen shows ads from Google AdSense (an anchor ad at the bottom); the guides and other pages do not.
 - Up to the last 10 scores (as MusicXML) with their titles, file names, tempo, and transposition, plus the app and its reading engine (for offline use), are saved in your browser's storage. Clear this site's data to remove them.
 - The site is hosted on Cloudflare, which keeps standard access logs (IP address, time, requested page or file) for operation and security. Page views are counted with Cloudflare Web Analytics, which uses no cookies.
 - Only if you choose “Accept all” in the cookie banner, Google Analytics (through Cloudflare Zaraz, sent from Cloudflare's servers with a shortened IP address) records how the app is used: pages viewed and for how long, buttons tapped, playing time, and the kind, number, and result of the files read. Titles, file names, and the music itself are never sent. Change your choice from “Cookie settings” at the bottom of the page.
 
-- 開いた写真・画像・PDF はブラウザの中だけで読み取り、サーバーには送りません。カメラで撮った写真も保存しません。アカウント登録・広告はありません。
+- 開いた写真・画像・PDF はブラウザの中だけで読み取り、サーバーには送りません。カメラで撮った写真も保存しません。アカウント登録はありません。アプリの画面には Google AdSense の広告（画面下のアンカー広告）を表示します（記事などのページには出しません）。
 - 最近開いた楽譜（最大 10 曲。MusicXML）・タイトル・ファイル名・テンポ・移調の設定と、オフラインで使うためのアプリ本体・読み取りエンジンをブラウザ内に保存します。サイトデータを削除すると消えます。
 - サイトは Cloudflare で配信しており、運用・セキュリティのために標準的なアクセスログ（IP アドレス、日時、アクセスしたページやファイル）が記録されます。閲覧数は Cookie を使わない Cloudflare Web Analytics で集計しています。
 - Cookie のバナーで「すべて同意」を選んだ場合に限り、Google アナリティクス（Cloudflare Zaraz 経由。Cloudflare のサーバーから IP アドレスの末尾を削って送信）でアプリの使われ方（見たページと時間、押したボタン、再生した時間、読み取ったファイルの種類・数・結果）を記録します。楽譜のタイトル・ファイル名・内容は送りません。選択はページ下の「Cookie の設定」から変えられます。
@@ -85,7 +85,7 @@ The same notice is shown in the app under ⚙ → **Privacy**. The full privacy 
 
 ```
 public/
-  _headers                      # security headers (CSP, COOP/COEP, Permissions-Policy)
+  _headers                      # security headers (CSP, Permissions-Policy)
   404.html                      # page for unknown URLs under /sheetmusicplayer/ (status 404)
   sheetmusicplayer/
     index.html                  # the app (HTML / CSS / JS, English and Japanese text)
@@ -131,8 +131,8 @@ When you load a script or data from a new external host, add it to the `Content-
 npx wrangler dev        # http://localhost:8787/sheetmusicplayer/ (also runs the generators and applies _headers)
 ```
 
-Use `wrangler dev` rather than a plain static server: the app needs the headers in `public/_headers` (cross-origin isolation for threads) to run at full speed. `file://` does not work. After editing a file, restart `wrangler dev` (it keeps serving the old ETag). On Windows PowerShell, use `npx.cmd` if `npx` is blocked.
-ふつうの静的サーバーではなく `wrangler dev` を使ってください（`_headers` の cross-origin isolation がないとスレッドが使えず遅くなります）。`file://` では動きません。ファイルを編集したら `wrangler dev` を起動し直してください。
+Use `wrangler dev` rather than a plain static server: the app needs the headers in `public/_headers` (CSP and the other security headers). `file://` does not work. After editing a file, restart `wrangler dev` (it keeps serving the old ETag). On Windows PowerShell, use `npx.cmd` if `npx` is blocked.
+ふつうの静的サーバーではなく `wrangler dev` を使ってください（`_headers` の CSP などのヘッダーを本番と同じにするため）。`file://` では動きません。ファイルを編集したら `wrangler dev` を起動し直してください。
 
 ### Tests / テスト
 
