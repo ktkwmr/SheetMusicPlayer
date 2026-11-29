@@ -20,13 +20,13 @@ export default {
       <tr><th scope="row">URL</th><td><a href="/sheetmusicplayer/">https://ktkwmr.com/sheetmusicplayer/</a></td></tr>
       <tr><th scope="row">Operator</th><td>ktkwmr (individual developer)</td></tr>
       <tr><th scope="row">What we offer</th><td>A free web app that reads sheet music from a photo, image, or PDF and plays it back with a cursor on the staff</td></tr>
-      <tr><th scope="row">Contact</th><td><a href="${ISSUES}" rel="noopener">GitHub Issues</a></td></tr>
+      <tr><th scope="row">Contact</th><td><a href="mailto:ktkwmrdev@gmail.com">ktkwmrdev@gmail.com</a> / <a href="${ISSUES}" rel="noopener">GitHub Issues</a></td></tr>
     </tbody>
   </table>
 </div>
 
 <h2 id="contact">Contact</h2>
-<p>For questions, bug reports, and suggestions, please open an issue on <a href="${ISSUES}" rel="noopener">GitHub Issues</a>. A GitHub account (free) is required.</p>
+<p>For questions, bug reports, and suggestions, please email <a href="mailto:ktkwmrdev@gmail.com">ktkwmrdev@gmail.com</a>, or open an issue on <a href="${ISSUES}" rel="noopener">GitHub Issues</a> (a GitHub account, free, is required).</p>
 <p>Issues are public. Do not include personal information, and only attach sheet music you are allowed to share (for example, music in the public domain or your own). If the reading went wrong, your browser, your computer, and a short description of the score (for example <code>piano, two staves, 3 pages</code>) help.</p>
 
 <h2 id="disclaimer">Disclaimer</h2>
@@ -62,13 +62,13 @@ export default {
       <tr><th scope="row">URL</th><td><a href="/sheetmusicplayer/ja/">https://ktkwmr.com/sheetmusicplayer/ja/</a></td></tr>
       <tr><th scope="row">運営者</th><td>ktkwmr（個人開発者）</td></tr>
       <tr><th scope="row">内容</th><td>楽譜の写真・画像・PDFを読み取って、五線譜の上のカーソルとともに再生する無料の Web アプリ</td></tr>
-      <tr><th scope="row">お問い合わせ</th><td><a href="${ISSUES}" rel="noopener">GitHub の Issues</a></td></tr>
+      <tr><th scope="row">お問い合わせ</th><td><a href="mailto:ktkwmrdev@gmail.com">ktkwmrdev@gmail.com</a> / <a href="${ISSUES}" rel="noopener">GitHub の Issues</a></td></tr>
     </tbody>
   </table>
 </div>
 
 <h2 id="contact">お問い合わせ</h2>
-<p>ご質問・不具合の報告・ご要望は、<a href="${ISSUES}" rel="noopener">GitHub の Issues</a> にお寄せください。投稿には GitHub のアカウント（無料）が必要です。</p>
+<p>ご質問・不具合の報告・ご要望は、メール（<a href="mailto:ktkwmrdev@gmail.com">ktkwmrdev@gmail.com</a>）か、<a href="${ISSUES}" rel="noopener">GitHub の Issues</a> にお寄せください（Issues への投稿には GitHub のアカウント（無料）が必要です）。</p>
 <p>Issues の内容は公開されます。個人情報は書かないでください。楽譜を添付するときは、公開してよいもの（著作権の切れた曲や自作の曲など）だけにしてください。読み取りがうまくいかなかったときは、ブラウザと PC の種類、楽譜の簡単な説明（例: <code>ピアノ・大譜表・3ページ</code>）があると助かります。</p>
 
 <h2 id="disclaimer">免責事項</h2>
