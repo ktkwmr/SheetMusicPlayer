@@ -10,14 +10,17 @@
 # - media-src blob: and camera=(self): the webcam preview when taking a photo on a computer.
 # - static.cloudflareinsights.com / cloudflareinsights.com: Cloudflare Web Analytics
 #   (the beacon script and where it sends page views).
-# Cross-origin isolation (COOP + COEP) lets onnxruntime-web use several threads
-# (SharedArrayBuffer). omr-worker.mjs uses one thread for now (see the comment there). Everything is
-# same-origin except the analytics beacon (loaded with CORS). "credentialless" is used
-# instead of "require-corp" so the beacon keeps working even without CORP headers.
+# - Google AdSense (the app page loads adsbygoogle.js): its scripts, the ad frames, their images, and
+#   the requests they make come from googlesyndication / doubleclick / google / adtrafficquality /
+#   fundingchoicesmessages (the consent message for the EEA, UK, and Switzerland). Ads also call
+#   adservice.google.<country>, so the Japanese domain is listed too. Images in ads come from many
+#   hosts, so img-src allows https:. Check the console for CSP violations when ads change.
+# No cross-origin isolation (COOP / COEP): the ad frames are other sites' pages, and under COEP a
+# browser shows them only if they send COEP themselves, which they do not. The engine does not need
+# it: omr-worker.mjs runs onnxruntime-web on one thread, which works without SharedArrayBuffer
+# (checked 2026-11-29: the same MusicXML, speed, and memory with and without COOP / COEP).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.google.co.jp https://*.adtrafficquality.google https://fundingchoicesmessages.google.com https://www.googletagservices.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.google.co.jp https://*.adtrafficquality.google https://fundingchoicesmessages.google.com; worker-src 'self' blob:; frame-src https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.google.co.jp https://*.adtrafficquality.google https://fundingchoicesmessages.google.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
   Cross-Origin-Resource-Policy: same-origin
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
