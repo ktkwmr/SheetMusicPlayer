@@ -10,9 +10,10 @@
 //                fwd, back, ending }]                                    source XML (-1 for a new one)
 //             fwd / back: start |: / end :| repeat sign · ending: number of the 1st / 2nd … ending the
 //             measure is in ("" for none)
-//   parts:    [{ id, staves, clefs: { [staff]: { sign, line } } }]
+//   parts:    [{ id, staves, clefs: { [staff]: { sign, line, octave } } }]   octave: <clef-octave-change> (tenor: -1)
 //   tracks:   [{ part, staff }]                                          one per staff (piano: right / left)
-//   notes:    [{ id, track, start, dur, midi }]
+//   notes:    [{ id, track, start, dur, midi, voice }]                    voice: the <voice> it was read from
+//             (Part Practice Player uses it to split a staff shared by two voices; new notes have none)
 // }
 
 export const PPQ = 24;
@@ -180,6 +181,172 @@ export function fixStrayTuplets(xml) {
         changed = true;
       }
     }
+  }
+  return changed ? new XMLSerializer().serializeToString(doc) : xml;
+}
+
+// ---------- 1st / 2nd endings the reader missed ----------
+// The reader often misses the brackets of the 1st and 2nd endings, and then the 1st ending is played again
+// after the repeat. A measure after :| alone cannot tell them from a plain repeat, but the 2nd ending usually
+// starts like the 1st (the same words on the same chord: "De-" in "Angels We Have Heard on High"). So when
+// the score has no endings at all and the measure after a :| starts with the same notes as the :| measure
+// (at least 3/4 of the pitches on the first beat) and is much like it (at least half of all its notes, the
+// same pitch at the same place), the :| measure becomes the 1st ending and the next one the 2nd. Other
+// neighbouring measures of the score this was made for were at most 1/4 alike. Only for what the reader wrote.
+export function guessEndings(xml) {
+  if (/<ending[\s>]/.test(xml) || !/<repeat[^>]*backward/.test(xml)) return xml;
+  const model = parseScore(xml);
+  const ms = model.measures;
+  const setOf = (i, firstOnly) => {
+    const m = ms[i];
+    return new Set(model.notes.filter((n) => n.start >= m.start && n.start < m.start + m.len && (!firstOnly || n.start === m.start))
+      .map((n) => (firstOnly ? "" : n.track + ":" + (n.start - m.start) + ":") + n.midi));
+  };
+  const alike = (a, b) => { const all = new Set([...a, ...b]); let same = 0; a.forEach((x) => { if (b.has(x)) same++; }); return all.size ? same / all.size : 0; };
+  const pairs = [];
+  ms.forEach((m, i) => {
+    if (!m.back || i + 1 >= ms.length) return;
+    if (alike(setOf(i, true), setOf(i + 1, true)) >= 0.75 && alike(setOf(i), setOf(i + 1)) >= 0.5) pairs.push(i);
+  });
+  if (!pairs.length) return xml;
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const bar = (m, side) => {
+    let b = kids(m, "barline").find((x) => (x.getAttribute("location") || "right") === side);
+    if (!b) {
+      b = doc.createElement("barline"); b.setAttribute("location", side);
+      if (side === "left") m.insertBefore(b, kids(m, "note")[0] || kids(m, "backup")[0] || null); else m.appendChild(b);
+    }
+    return b;
+  };
+  const ending = (b, number, type, first) => {
+    const e = doc.createElement("ending"); e.setAttribute("number", number); e.setAttribute("type", type);
+    const rep = kids(b, "repeat")[0];
+    if (first && kids(b, "bar-style")[0]) kids(b, "bar-style")[0].after(e); else if (rep) b.insertBefore(e, rep); else b.appendChild(e);
+  };
+  for (const part of Array.from(doc.querySelectorAll("score-partwise > part"))) {
+    const measures = kids(part, "measure");
+    for (const i of pairs) {
+      const a = measures[ms[i].src], b = measures[ms[i + 1].src];
+      if (!a || !b) continue;
+      ending(bar(a, "left"), "1", "start", true);
+      ending(bar(a, "right"), "1", "stop");
+      ending(bar(b, "left"), "2", "start", true);
+      ending(bar(b, "right"), "2", "discontinue");
+    }
+  }
+  return new XMLSerializer().serializeToString(doc);
+}
+
+// ---------- A time signature that changes nothing ----------
+// The reader's model knows only the bottom number of a time signature, and it sometimes sees one where
+// there is none (on a choral score, a 16/16 at the start of a line with a rehearsal mark and |:). A change
+// in the middle of the score that keeps the length of the measure (4/4 -> 16/16, 3/4 -> 12/16) is dropped.
+// Only for what the reader wrote; MusicXML files are not changed.
+export function fixSameLengthTimes(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  let changed = false;
+  for (const part of Array.from(doc.querySelectorAll("score-partwise > part"))) {
+    let cur = null;
+    for (const m of kids(part, "measure")) {
+      for (const a of kids(m, "attributes")) {
+        for (const t of kids(a, "time")) {
+          const beats = +text(t, "beats"), type = +text(t, "beat-type");
+          if (!(beats > 0 && type > 0)) continue;
+          const len = beats / type;
+          if (cur != null && Math.abs(len - cur.len) < 1e-9 && (beats !== cur.beats || type !== cur.type)) {
+            t.remove();
+            changed = true;
+            continue;
+          }
+          cur = { len, beats, type };
+        }
+        if (!a.children.length) a.remove();
+      }
+    }
+  }
+  return changed ? new XMLSerializer().serializeToString(doc) : xml;
+}
+
+// ---------- A voice that ends before the bar line ----------
+// The reader sometimes gives a measure one note value too little (a missed dot or flag), so the notes after
+// a rest come too early: in a piano part, an eighth rest and two sixteenths that lead into the next measure
+// were placed on beat 3 instead of 3½. In a voice that ends before the bar line and has a rest followed by
+// notes, the missing time is given to that last rest, so the notes after it end on the bar line. The first
+// measure (a pickup) is left alone. Only for what the reader wrote; MusicXML files are not changed.
+const TYPES = [[4, "whole", 0], [3, "half", 1], [2, "half", 0], [1.5, "quarter", 1], [1, "quarter", 0], [0.75, "eighth", 1], [0.5, "eighth", 0], [0.375, "16th", 1], [0.25, "16th", 0], [0.125, "32nd", 0]];
+function setNoteValue(doc, note, quarters) {
+  const t = TYPES.find((x) => Math.abs(x[0] - quarters) < 1e-6);
+  const type = kids(note, "type")[0];
+  if (!t || !type) return;
+  type.textContent = t[1];
+  for (const d of kids(note, "dot")) d.remove();
+  let after = type;
+  for (let k = 0; k < t[2]; k++) { const d = doc.createElement("dot"); after.after(d); after = d; }
+}
+export function fixShortRests(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  let changed = false;
+  for (const part of Array.from(doc.querySelectorAll("score-partwise > part"))) {
+    let divisions = 1, beats = 4, beatType = 4;
+    kids(part, "measure").forEach((m, mi) => {
+      for (const a of kids(m, "attributes")) {
+        if (text(a, "divisions")) divisions = +text(a, "divisions");
+        if (text(a, "time beats")) { beats = +text(a, "time beats"); beatType = +text(a, "time beat-type"); }
+      }
+      if (mi === 0 || m.querySelector("multiple-rest")) return;
+      const len = beats * 4 / beatType * divisions;
+      const groups = [], voices = new Map();
+      let pos = 0, last = null, lead = [];
+      for (const el of Array.from(m.children)) {
+        const dur = +(text(el, ":scope > duration") || 0);
+        if (el.localName === "backup") { pos -= dur; last = null; continue; }
+        if (el.localName === "forward") { pos += dur; last = null; continue; }
+        if (el.localName !== "note") { lead.push(el); last = null; continue; }
+        if (kids(el, "chord").length && last) { last.els.push(el); continue; }
+        const step = kids(el, "grace").length ? 0 : dur;
+        last = { lead, els: [el], start: pos, step, rest: kids(el, "rest").length > 0 };
+        lead = [];
+        groups.push(last);
+        const v = (text(el, ":scope > voice") || "1") + "/" + (text(el, ":scope > staff") || "1");
+        if (!voices.has(v)) voices.set(v, []);
+        voices.get(v).push(last);
+        pos += step;
+      }
+      let moved = false;
+      for (const vg of voices.values()) {
+        vg.sort((a, b) => a.start - b.start);
+        const end = vg.reduce((e, g) => Math.max(e, g.start + g.step), 0);
+        const missing = len - end;
+        if (missing < 1e-6 || missing > len / 2) continue;
+        // The last rest that has notes after it
+        let r = -1;
+        for (let k = vg.length - 2; k >= 0; k--) if (vg[k].rest && vg.slice(k + 1).some((g) => !g.rest)) { r = k; break; }
+        if (r < 0) continue;
+        const rest = vg[r], dur = kids(rest.els[0], "duration")[0];
+        if (!dur) continue;
+        rest.step += missing;
+        dur.textContent = String(rest.step);
+        setNoteValue(doc, rest.els[0], rest.step / divisions);
+        for (const g of vg.slice(r + 1)) g.start += missing;
+        moved = true;
+      }
+      if (!moved) return;
+      const tail = lead;
+      for (const c of Array.from(m.children)) c.remove();
+      let at = 0;
+      for (const g of groups.sort((a, b) => a.start - b.start)) {
+        if (g.start !== at) {
+          const el = doc.createElement(g.start < at ? "backup" : "forward");
+          const d = doc.createElement("duration"); d.textContent = String(Math.abs(at - g.start));
+          el.appendChild(d);
+          m.appendChild(el);
+        }
+        for (const el of [...g.lead, ...g.els]) m.appendChild(el);
+        at = g.start + g.step;
+      }
+      for (const el of tail) m.appendChild(el);
+      changed = true;
+    });
   }
   return changed ? new XMLSerializer().serializeToString(doc) : xml;
 }
@@ -383,12 +550,49 @@ function measureDivisions(part, index) {
   return { divs: Math.round(beats * 4 / beatType * divisions) };
 }
 
+// ---------- Pickup measure ----------
+// Length in ticks of the first measure when it is a pickup: what the longest part writes in it, when that
+// is shorter than its time signature (and the score has more than one measure); otherwise 0
+function pickupLength(partEls) {
+  let longest = 0, full = 0;
+  for (const partEl of partEls) {
+    const ms = kids(partEl, "measure");
+    if (ms.length < 2) return 0;
+    const m = ms[0];
+    let divisions = 1, beats = 4, beatType = 4, pos = 0, max = 0, last = 0;
+    m.querySelectorAll("attributes").forEach((a) => {
+      if (text(a, "divisions")) divisions = +text(a, "divisions");
+      if (text(a, "time beats")) { beats = +text(a, "time beats"); beatType = +text(a, "time beat-type"); }
+    });
+    full = Math.round(beats * 4 / beatType * PPQ);
+    for (const el of Array.from(m.children)) {
+      const name = el.localName;
+      if (name === "backup") pos -= +(text(el, "duration") || 0);
+      else if (name === "forward") { pos += +(text(el, "duration") || 0); max = Math.max(max, pos); }
+      else if (name === "note") {
+        if (el.querySelector("grace")) continue;
+        // A whole-measure rest says nothing about the length
+        if (el.querySelector("rest[measure='yes']")) return 0;
+        const d = +(text(el, "duration") || 0);
+        if (el.querySelector("chord")) { max = Math.max(max, last + d); continue; }
+        last = pos; pos += d; max = Math.max(max, pos);
+      }
+    }
+    longest = Math.max(longest, Math.round(max * PPQ / divisions));
+  }
+  return longest > 0 && longest < full ? longest : 0;
+}
+
 // ---------- MusicXML -> model ----------
 export function parseScore(xml) {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   const partEls = Array.from(doc.querySelectorAll("score-partwise > part"));
   if (!partEls.length) throw new Error("No parts in the score");
   const model = { measures: [], parts: [], tracks: [], notes: [] };
+
+  // A pickup (anacrusis): the first measure is shorter than its time signature in every part
+  // (<measure implicit="yes">, or simply less written in it). It keeps its own length
+  const pickupTicks = pickupLength(partEls);
 
   // Bar lines: from the time signatures of the first part
   let beats = 4, beatType = 4, fifths = 0, start = 0, ending = "";
@@ -405,8 +609,10 @@ export function parseScore(xml) {
       if (text(a, "time beats")) { beats = +text(a, "time beats"); beatType = +text(a, "time beat-type"); }
       if (text(a, "key fifths") != null) fifths = +text(a, "key fifths");
     });
-    const len = Math.round(beats * 4 / beatType * PPQ);
-    model.measures.push({ start, len, beats, beatType, fifths, src: i, flagged: false, fwd, back, ending: inEnding });
+    const full = Math.round(beats * 4 / beatType * PPQ);
+    const pickup = i === 0 && pickupTicks > 0 && pickupTicks < full;
+    const len = pickup ? pickupTicks : full;
+    model.measures.push({ start, len, beats, beatType, fifths, src: i, flagged: false, fwd, back, ending: inEnding, ...(pickup ? { pickup: true } : {}) });
     start += len;
   });
 
@@ -438,7 +644,7 @@ export function parseScore(xml) {
           if (text(el, "divisions")) divisions = +text(el, "divisions");
           el.querySelectorAll("clef").forEach((c) => {
             const s = +(c.getAttribute("number") || 1);
-            if (!part.clefs[s]) part.clefs[s] = { sign: text(c, "sign") || "G", line: +(text(c, "line") || 2) };
+            if (!part.clefs[s]) part.clefs[s] = { sign: text(c, "sign") || "G", line: +(text(c, "line") || 2), octave: +(text(c, "clef-octave-change") || 0) };
           });
         } else if (name === "backup") pos -= +(text(el, "duration") || 0);
         else if (name === "forward") { pos += +(text(el, "duration") || 0); maxPos = Math.max(maxPos, pos); }
@@ -461,7 +667,7 @@ export function parseScore(xml) {
             if (!ties.includes("start")) open.splice(open.indexOf(prev), 1);
             continue;
           }
-          const note = { id: newId(), track: t, start: s, dur: d, midi };
+          const note = { id: newId(), track: t, start: s, dur: d, midi, voice: +(text(el, "voice") || 1) };
           model.notes.push(note);
           if (ties.includes("start")) open.push(note);
         }
@@ -502,7 +708,7 @@ function relayout(model) {
 export function insertMeasure(model, i) {
   const ref = model.measures[i];
   const at = ref.start + ref.len;
-  model.measures.splice(i + 1, 0, { start: at, len: ref.len, beats: ref.beats, beatType: ref.beatType, fifths: ref.fifths, src: -1, flagged: false, fwd: false, back: false, ending: "" });
+  model.measures.splice(i + 1, 0, { start: at, len: ref.pickup ? Math.round(ref.beats * 4 / ref.beatType * PPQ) : ref.len, beats: ref.beats, beatType: ref.beatType, fifths: ref.fifths, src: -1, flagged: false, fwd: false, back: false, ending: "" });
   for (const n of model.notes) if (n.start >= at) n.start += ref.len;
   relayout(model);
 }
@@ -625,7 +831,7 @@ export function buildXml(model, sourceXml, tempo) {
           if (part.staves > 1) body += `<staves>${part.staves}</staves>`;
           for (let s = 1; s <= part.staves; s++) {
             const c = part.clefs[s] || (s === 1 ? { sign: "G", line: 2 } : { sign: "F", line: 4 });
-            body += `<clef number="${s}"><sign>${c.sign}</sign><line>${c.line}</line></clef>`;
+            body += `<clef number="${s}"><sign>${c.sign}</sign><line>${c.line}</line>${c.octave ? `<clef-octave-change>${c.octave}</clef-octave-change>` : ""}</clef>`;
           }
         }
         body += "</attributes>";
@@ -668,7 +874,7 @@ export function buildXml(model, sourceXml, tempo) {
           const gap = (to) => {
             if (to <= at) return;
             if (vi === 0) {
-              if (at === 0 && to === meas.len) body += noteXml({ rest: true, measureRest: true, ticks: meas.len, value: VALUES[0], voice: voiceNo, staff });
+              if (at === 0 && to === meas.len && !meas.pickup) body += noteXml({ rest: true, measureRest: true, ticks: meas.len, value: VALUES[0], voice: voiceNo, staff });
               else for (const val of splitValues(to - at)) body += noteXml({ rest: true, ticks: val[0], value: val, voice: voiceNo, staff });
             } else body += `<forward><duration>${to - at}</duration><voice>${voiceNo}</voice><staff>${staff}</staff></forward>`;
             at = to;
@@ -690,7 +896,9 @@ export function buildXml(model, sourceXml, tempo) {
         });
       });
       body += barlineXml(model.measures, mi, src, "right");
-      xml += `<measure number="${mi + 1}">${body}</measure>`;
+      // A pickup is measure 0 (implicit), so the numbers match the printed ones
+      const pickupFirst = model.measures[0] && model.measures[0].pickup;
+      xml += `<measure number="${pickupFirst ? mi : mi + 1}"${meas.pickup ? ' implicit="yes"' : ""}>${body}</measure>`;
       prev = meas;
     });
     partEl.innerHTML = xml;
