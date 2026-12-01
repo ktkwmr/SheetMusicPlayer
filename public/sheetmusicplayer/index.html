@@ -708,6 +708,8 @@
           "err.render": "The score could not be drawn. The reading may have gone wrong; try a clearer photo or scan.",
           "err.camera": "The camera cannot be used. Allow camera access for this site, or choose a file instead.",
           "err.license": "Could not load the license information. Check your connection and try again.",
+          "st.nosound": "The sound did not start. Press ▶ again.",
+          "st.audioWait": "Starting the sound…",
           "err.memory.pages": "Several pages were being read at once. Delete some files from the list to read fewer pages, and try again.",
           "pick.more": "Add a file",
           "q.count": "Files to read · {n} / {max}",
@@ -869,6 +871,8 @@
           "err.render": "楽譜を表示できませんでした。読み取りがうまくいかなかった可能性があります。もっとはっきりした写真やスキャンでお試しください。",
           "err.camera": "カメラを使えません。このサイトにカメラの使用を許可するか、ファイルを選んでください。",
           "err.license": "ライセンス情報を読み込めませんでした。接続を確認して、もう一度お試しください。",
+          "st.nosound": "音が出ませんでした。もう一度 ▶ を押してください。",
+          "st.audioWait": "音の準備をしています…",
           "err.memory.pages": "複数のページを一度に読み取っていました。一覧からファイルを削除してページを減らし、もう一度読み取ってください。",
           "pick.more": "ファイルを追加",
           "q.count": "読み取るファイル・{n} / {max}",
@@ -1370,7 +1374,8 @@
         openDlg($("previewDlg"));
       }
       $("queueClear").onclick = clearQueue;
-      $("readBtn").onclick = () => { addChain.then(readQueue); };
+      // The audio is made ready in this tap too, so Play right after reading does not wait for it
+      $("readBtn").onclick = () => { try { ensureCtx(); } catch (e) {} addChain.then(readQueue); };
 
       // ---------- Reading engine (omr-worker.mjs) ----------
       let worker = null, engineReady = false, jobSeq = 0;
@@ -1434,12 +1439,12 @@
         const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("ocr timeout")), 40000));
         try {
           await Promise.race([timeout, (async function () {
-            const T = await importApp("engine/v3/tesseract/tesseract.esm.min.js");
+            const T = await importApp("engine/v4/tesseract/tesseract.esm.min.js");
             const here = document.baseURI; // ja/index.html has <base href="/sheetmusicplayer/">
             ocr = await (T.default || T).createWorker("eng", 1, {
-              workerPath: new URL("engine/v3/tesseract/worker.min.js", here).href,
-              corePath: new URL("engine/v3/tesseract/tesseract-core-simd-lstm.js", here).href,
-              langPath: new URL("engine/v3/tesseract/lang/", here).href,
+              workerPath: new URL("engine/v4/tesseract/worker.min.js", here).href,
+              corePath: new URL("engine/v4/tesseract/tesseract-core-simd-lstm.js", here).href,
+              langPath: new URL("engine/v4/tesseract/lang/", here).href,
               workerBlobURL: false, logger: function () {},
               // The engine cache (sw.js / omr-worker.mjs) already keeps the data; no second copy in IndexedDB
               cacheMethod: "none",
@@ -1459,39 +1464,6 @@
         const words = text.toLowerCase().match(/[a-z]{4,}/g) || [];
         for (const w of words) if (TEMPO_TERMS[w]) return { bpm: TEMPO_TERMS[w], source: "term", term: w.charAt(0).toUpperCase() + w.slice(1) };
         return null;
-      }
-
-      // ---------- Merging pages ----------
-      // Each page is read on its own; the measures of later pages are appended to the parts of the first page
-      function mergePages(xmls) {
-        const parser = new DOMParser();
-        const docs = xmls.map((x) => parser.parseFromString(x, "application/xml"));
-        const first = docs[0];
-        const parts = Array.from(first.querySelectorAll("score-partwise > part"));
-        let number = Math.max.apply(null, [0].concat(Array.from(parts[0].querySelectorAll(":scope > measure")).map((m) => +m.getAttribute("number") || 0)));
-        for (const d of docs.slice(1)) {
-          const pp = Array.from(d.querySelectorAll("score-partwise > part"));
-          const count = pp.length ? pp[0].querySelectorAll(":scope > measure").length : 0;
-          parts.forEach(function (part, i) {
-            const src = pp[i] || null;
-            const measures = src ? Array.from(src.querySelectorAll(":scope > measure")) : [];
-            for (let k = 0; k < count; k++) {
-              let m = measures[k];
-              if (!m) { // this page has fewer parts: fill with a rest of the same length as the first part's measure
-                m = first.createElement("measure");
-                const ref = pp[0].querySelectorAll(":scope > measure")[k];
-                let dur = 0; ref.querySelectorAll(":scope > note").forEach((n) => { if (!n.querySelector("chord") && (n.querySelector("voice") || {}).textContent !== "2") dur += +((n.querySelector("duration") || {}).textContent || 0); });
-                m.innerHTML = '<note><rest measure="yes"/><duration>' + Math.max(1, dur) + "</duration><voice>1</voice></note>";
-              } else m = first.importNode(m, true);
-              m.setAttribute("number", String(number + k + 1));
-              // A new page starts a new system
-              if (k === 0) { const pr = m.querySelector(":scope > print") || first.createElement("print"); pr.setAttribute("new-system", "yes"); if (!pr.parentNode) m.insertBefore(pr, m.firstChild); }
-              part.appendChild(m);
-            }
-          });
-          number += count;
-        }
-        return new XMLSerializer().serializeToString(first);
       }
 
       // ---------- MusicXML files (restored as they are, no reading engine needed) ----------
@@ -1619,6 +1591,8 @@
 
       // ---------- The whole flow: file -> pages -> engine -> score ----------
       let busy = false, cancelled = false;
+      // F: fragments.mjs (joins the pages, and the groups of systems of a page, into one score)
+      let F = null;
       async function readQueue() {
         if (busy || !queue.length) return;
         if (!supported) { showError(t("err.unsupported")); return; }
@@ -1636,6 +1610,7 @@
         const t0 = performance.now();
         let done = false;
         try {
+          F = F || await importApp("fragments.mjs");
           getWorker();
           showStatus(t("st.decode"), {});
           let pageIndex = 0;
@@ -1680,7 +1655,7 @@
                   if (cancelled) throw { code: "cancel" };
                   r = await recognizePage(page, tempo ? tempo.bpm : null);
                 }
-                xmls.push(r.xml);
+                xmls.push(...F.splitFragments(r.xml));
               } catch (e) {
                 if (!(e && e.code === "no-staff" && n > 1)) throw e;
                 skipped.push(pageIndex + 1);
@@ -1697,7 +1672,10 @@
           // It also reads some plain notes as tuplet notes: make them plain where that fills the measure,
           // and misses some <backup>s, which puts notes past the bar line: move them back. Its repeat signs
           // and 1st / 2nd endings are written so that :| goes back to the start: put them right.
-          const xml = SM.slursToTies(SM.fixRepeats(SM.fixVoiceOverflow(SM.fixStrayTuplets(SM.expandMultiRests(xmls.length > 1 ? mergePages(xmls) : xmls[0])))));
+          // Also: a measure of a voice the reader made too short (the notes after its last rest are moved to the end
+          // of the measure), a time signature it saw where there is none (4/4 -> 16/16), and 1st / 2nd endings it
+          // missed when the measure after :| starts like the :| measure (score-model.mjs)
+          const xml = SM.slursToTies(SM.guessEndings(SM.fixRepeats(SM.fixShortRests(SM.fixSameLengthTimes(SM.fixVoiceOverflow(SM.fixStrayTuplets(SM.expandMultiRests(xmls.length > 1 ? F.mergeFragments(xmls) : xmls[0]))))))));
           showStatus(t("st.render"), {});
           const prev = state, now = Date.now();
           state = Object.assign({}, EMPTY, {
@@ -2086,6 +2064,7 @@
       // app takes the audio (e.g. the camera opened to photograph the next score), and it may not
       // come back with resume(): make a new one then (this runs from a tap, so it is allowed to start).
       function ensureCtx() {
+        unmuteIOS();
         if (ctx && (ctxStale || ctx.state === "interrupted" || ctx.state === "closed")) {
           const old = ctx; ctx = null; master = null; bus = null; ctxStale = false;
           try { old.close().catch(() => {}); } catch (e) {}
@@ -2095,10 +2074,31 @@
           const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
           master = ctx.createGain(); master.gain.value = 0.7;
           master.connect(comp); comp.connect(ctx.destination);
+          // iOS starts a context for sure only when something plays in the tap: one silent sample
+          try { const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0); } catch (e) {}
           // Interrupted while playing (a call, another app): stop, so Play starts again with a working clock
           c.onstatechange = function () { if (c === ctx && playing && c.state === "interrupted") stop(); };
         }
         if (ctx.state !== "running") { try { ctx.resume().catch(() => {}); } catch (e) {} }
+      }
+      // iPhone in silent mode: Web Audio is silenced unless the page plays as media. Safari 17+ has
+      // navigator.audioSession; older ones play once a (silent, looping) <audio> element is playing.
+      // Switched before the context is made: switching it after the context started can stop the context
+      let silentAudio = null;
+      function unmuteIOS() {
+        try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) {}
+        if (navigator.audioSession || !isIOS() || silentAudio) return;
+        try {
+          // 0.5 s of silence as an 8 kHz, 8-bit WAV
+          const n = 4000, buf = new ArrayBuffer(44 + n), d = new DataView(buf);
+          const str = (o, x) => { for (let i = 0; i < x.length; i++) d.setUint8(o + i, x.charCodeAt(i)); };
+          str(0, "RIFF"); d.setUint32(4, 36 + n, true); str(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+          d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); str(36, "data"); d.setUint32(40, n, true);
+          for (let i = 0; i < n; i++) d.setUint8(44 + i, 128);
+          silentAudio = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+          silentAudio.loop = true; silentAudio.setAttribute("playsinline", "");
+          silentAudio.play().catch(() => { silentAudio = null; });
+        } catch (e) { silentAudio = null; }
       }
       // One note on any audio context (also used to render the MP3)
       function voice(ac, dest, midi, t0, dur, vol) {
@@ -2236,7 +2236,9 @@
       let schedQ = 0, schedT = 0, evIdx = 0, beatIdx = 0, startQ = 0, loopWrapped = false;
       let metronome = false, countIn = false, beats = [], countBeats = [], countIdx = 0;
       // Watchdog: the audio clock at the last tick, and when it last moved (performance.now())
-      let clockT = 0, clockMoved = 0;
+      // clockStarted: the clock has moved since Play. Right after reading a score a phone can take a few seconds
+      // to start the audio (the browser is freeing the reading engine's memory); Play waits for it then
+      let clockT = 0, clockMoved = 0, clockStarted = false, clockStart = 0;
       // What is played: the score's timeline, or (in Edit) the notes being edited, moved by the transposition
       let playSrc = timeline;
       function source() {
@@ -2275,7 +2277,12 @@
         // new context on the next Play
         const now = performance.now();
         if (ctx.currentTime !== clockT) { clockT = ctx.currentTime; clockMoved = now; }
-        else if (now - clockMoved > 2000) { ctxStale = true; stop(); return; }
+        else if (!clockStarted && now - clockStart < 8000) {
+          // Not started yet: ask again, and say that the sound is on its way
+          if (now - clockStart > 1000 && !$("statusText").textContent.startsWith(t("st.audioWait"))) { showStatus(t("st.audioWait"), { bar: false }); try { ctx.resume().catch(() => {}); } catch (e) {} }
+        }
+        else if (now - clockMoved > 2000) { ctxStale = true; stop(); showStatus(t("st.nosound"), { bar: false }); return; }
+        if (!clockStarted && ctx.currentTime > 0 && clockMoved > clockStart) { clockStarted = true; if ($("statusText").textContent === t("st.audioWait")) hideStatus(); }
         const ev = playSrc.events, horizon = ctx.currentTime + 0.15;
         let guard = 0;
         while (schedT < horizon && guard++ < 1000) {
@@ -2307,6 +2314,8 @@
         raf = requestAnimationFrame(frame);
       }
       function start() {
+        if (playing) return;
+        if ($("statusText").textContent === t("st.nosound")) hideStatus();
         playSrc = source();
         if (!playSrc.events.length || busy) return;
         ensureCtx();
@@ -2324,7 +2333,7 @@
           for (let k = n; k >= 1; k--) countBeats.push({ q: posQ - k * u, accent: k === n });
         }
         schedQ = countBeats.length ? countBeats[0].q : posQ; schedT = ctx.currentTime + 0.06;
-        clockT = ctx.currentTime; clockMoved = performance.now();
+        clockT = ctx.currentTime; clockMoved = performance.now(); clockStarted = false; clockStart = clockMoved;
         evIdx = firstAt(playSrc.events, posQ);
         tick(); timer = setInterval(tick, 25);
         raf = requestAnimationFrame(frame);
@@ -2364,6 +2373,7 @@
       const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6l9.8-5.8z" fill="currentColor"></path></svg>';
       const ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2.5" width="3.6" height="11" rx="1" fill="currentColor"></rect><rect x="9.4" y="2.5" width="3.6" height="11" rx="1" fill="currentColor"></rect></svg>';
       function renderPlayer() {
+        if (pendingPlay && !busy) { pendingPlay = false; if (!playing) { start(); return; } }
         const ready = mode === "edit" ? !!(model && model.notes.length) : timeline.events.length > 0;
         $("playBtn").disabled = !ready || busy; $("stopBtn").disabled = !ready || busy;
         $("clearBtn").disabled = !state.xml || busy;
@@ -2394,7 +2404,16 @@
         }
         renderTempo(); saveState();
       }
-      $("playBtn").onclick = () => (playing ? stop() : start());
+      // Play from a tap: the audio starts in the tap (browsers allow it only there). While the score is being drawn
+      // again, Play waits and starts when it is done, instead of doing nothing
+      let pendingPlay = false;
+      function requestPlay() {
+        if (playing) { stop(); return; }
+        try { ensureCtx(); } catch (e) {}
+        if (busy) { pendingPlay = true; return; }
+        start();
+      }
+      $("playBtn").onclick = requestPlay;
       $("stopBtn").onclick = stopToStart;
       $("metroBtn").onclick = () => { metronome = !metronome; renderPlayer(); };
       $("countBtn").onclick = () => { countIn = !countIn; renderPlayer(); };
@@ -2555,7 +2574,7 @@
         if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
         if (!$("settingsMenu").hidden || document.querySelector("dialog[open]")) return;
         if ((tag === "INPUT" && el.type !== "range") || tag === "SELECT" || tag === "TEXTAREA") return;
-        if (e.key === " ") { if (tag === "BUTTON") return; e.preventDefault(); if (playing) stop(); else start(); }
+        if (e.key === " ") { if (tag === "BUTTON") return; e.preventDefault(); requestPlay(); }
         else if (tag === "INPUT") return;
         else if (e.key === "Home") { e.preventDefault(); if (!$("stopBtn").disabled) stopToStart(); }
         else if (e.key === "ArrowUp") { e.preventDefault(); setBpm(state.bpm + (e.shiftKey ? 5 : 1)); }
@@ -2630,7 +2649,7 @@
       renderPlayer();
       if (!supported) { $("firstNote").hidden = true; showError(t("err.unsupported")); }
       // The engine is already downloaded: the first-time note is not needed
-      if (self.caches) caches.has("sheetmusicplayer-engine-v3").then((has) => { if (has) $("firstNote").hidden = true; }).catch(() => {});
+      if (self.caches) caches.has("sheetmusicplayer-engine-v4").then((has) => { if (has) $("firstNote").hidden = true; }).catch(() => {});
       function showFileCard() {
         $("fileCard").hidden = !state.xml; $("fileName").textContent = state.name || state.title; $("fileSub").textContent = t("file.saved", { n: state.notes });
         $("thumb").removeAttribute("src"); $("thumb").hidden = true;
