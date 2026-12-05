@@ -25,6 +25,7 @@
 | `smp_engaged` | `seconds`, `play_seconds` | ページが隠れたとき・閉じたとき。前回から、ページが見えていた秒数と再生していた秒数 |
 | `smp_open` | `via`（file / camera）, `kind`（image / pdf / xml / mxl / other、複数は `+` でつなぐ）, `files` | ファイルを選んだとき |
 | `smp_read` | `result`（ok / cancel / image / pdf / no-staff / unsupported / download / memory / render / xml / error）, `kind`, `files`, `pages`, `seconds`, `tempo`（テンポの取り方） | 読み取り（MusicXML を開くのも含む）が終わったとき |
+| `smp_nosound` | `reason`（interrupted / no-clock / stalled / create / start）, `times`（続けて何回目か） | ▶ で音が出なかった・止まったとき（`audioFailed`） |
 | `smp_export` | `type`（musicxml / midi / mp3 / share）, `result`（ok / cancel / error、共有は file / link / copied） | 保存・共有したとき |
 
 イベント名を足すときは `smp_` で始める（GA4 で絞り込みやすくするため）。
