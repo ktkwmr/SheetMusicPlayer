@@ -140,7 +140,7 @@
 | 10-7 | 人間の内容確認 | 👤 待ち | PR のプレビューで確認（`docs/article-review.md`） |
 | 11-1〜11-3 | Web Analytics | ✅ | 同じ token |
 | 11-4 | 本番での beacon 確認 | 👤 待ち | COEP（credentialless）の下で beacon が読み込めるかも確認する |
-| （追加） | Zaraz + GA4（同意したときだけ） | ⚠️ | 実装済み・本番の確認待ち（`docs/analytics.md`）。ベースラインにはまだ項目がない |
+| （追加） | Zaraz + GA4（同意したときだけ） | ✅ | 実装済み（`docs/analytics.md`、ベースライン §17）。Configuration Rule の削除と GA4 のカスタム定義の登録は済み（2026-12-05 にユーザーが確認） |
 | 12-1, 12-2 | Actions | ✅ | |
 | 13 | 公開直前の確認 | 👤 待ち | |
 | 14 | Search Console など | 👤 待ち | |
