@@ -13,8 +13,8 @@ Take a photo of sheet music, or open an image or PDF, and hear it. The app reads
 
 - **Open a score**: choose files (images — JPEG, PNG, WebP, GIF, BMP, … — and PDFs are read; a MusicXML file — .musicxml / .xml / .mxl, e.g. one saved from this app — opens as it is), take photos (phone camera app, or the webcam on a computer), or drop files. Images and PDFs are added to a numbered list (up to 12 files, first chosen first; tap a picture for a rough preview, drag the handle to reorder) and **Read the score** reads them in that order as one score. After a score is read, the list is emptied and the next files make a new score. When reading several pages runs out of memory, the error suggests deleting files to read fewer pages. **Clear** removes the score
   ファイルを選ぶ（どのファイルも選べ、画像〈JPEG・PNG・WebP・GIF・BMPなど〉と PDF を読み取る。MusicXML〈.musicxml・.xml・.mxl。このアプリで保存したものなど〉はそのまま開く）、写真を撮る（スマホはカメラアプリ、PC は Web カメラ）、ドロップ。画像と PDF は番号付きの一覧に追加され（12 ファイルまで、先に選んだものが先頭。画像をタップすると粗いプレビュー、ハンドルのドラッグで並べ替え）、「楽譜を読み取る」で並んだ順に 1 つの楽譜として読み取る。読み取れたら一覧は空になり、次に選ぶファイルは新しい楽譜になる。複数ページでメモリが足りなくなったときは、ファイルを削除してページを減らすよう案内する。「クリア」で楽譜を消す
-- **Reading in the browser**: homr's Python code runs in Pyodide and its models in onnxruntime-web, so the score is never uploaded. The engine (~127 MB) is downloaded once and cached, so later visits start right away and work offline
-  homr の Python コードを Pyodide で、モデルを onnxruntime-web で動かすので、楽譜はアップロードされない。エンジン（約127MB）は初回だけダウンロードしてキャッシュし、次回からはすぐに起動・オフラインでも動作
+- **Reading in the browser**: homr's Python code runs in Pyodide and its models in onnxruntime-web, so the score is never uploaded. The engine (~127 MB) is downloaded once and cached, so later visits start right away
+  homr の Python コードを Pyodide で、モデルを onnxruntime-web で動かすので、楽譜はアップロードされない。エンジン（約127MB）は初回だけダウンロードしてキャッシュし、次回からはすぐに起動
 - **Tempo from the page**: Tesseract.js reads the metronome marking (♩ = 100) or a tempo word (Allegro …) at the top of the first page. ♩ = 120 when there is none
   1ページ目の上部から、メトロノーム記号（♩ = 100）や速度用語（Allegro など）を Tesseract.js で読み取る。見つからなければ ♩ = 120
 - **Score and playback**: OpenSheetMusicDisplay draws the score; a blue cursor glides along the staff with the sound (Web Audio API). ▶ / ❚❚ plays and pauses, ■ stops and goes back to the beginning. Click a note to move the cursor there (playing starts from it). Change the tempo with −5 / +5, the number, or the slider, even while playing
@@ -69,12 +69,12 @@ file / photo ──► page canvas (PDF.js for PDF) ──► RGBA pixels
 ## Privacy / プライバシー
 
 - The photos, images, and PDFs you open are read only in your browser and are never sent to a server. Camera photos are not saved. The app has no accounts. The app screen shows ads from Google AdSense (an anchor ad at the bottom); the guides and other pages do not.
-- Up to the last 10 scores (as MusicXML) with their titles, file names, tempo, and transposition, plus the app and its reading engine (for offline use), are saved in your browser's storage. Clear this site's data to remove them.
+- Up to the last 10 scores (as MusicXML) with their titles, file names, tempo, and transposition, plus the app and its reading engine (so it starts quickly), are saved in your browser's storage. Clear this site's data to remove them.
 - The site is hosted on Cloudflare, which keeps standard access logs (IP address, time, requested page or file) for operation and security. Page views are counted with Cloudflare Web Analytics, which uses no cookies.
 - Only if you choose “Accept all” in the cookie banner, Google Analytics (through Cloudflare Zaraz, sent from Cloudflare's servers with a shortened IP address) records how the app is used: pages viewed and for how long, buttons tapped, playing time, and the kind, number, and result of the files read. Titles, file names, and the music itself are never sent. Change your choice from “Cookie settings” at the bottom of the page.
 
 - 開いた写真・画像・PDF はブラウザの中だけで読み取り、サーバーには送りません。カメラで撮った写真も保存しません。アカウント登録はありません。アプリの画面には Google AdSense の広告（画面下のアンカー広告）を表示します（記事などのページには出しません）。
-- 最近開いた楽譜（最大 10 曲。MusicXML）・タイトル・ファイル名・テンポ・移調の設定と、オフラインで使うためのアプリ本体・読み取りエンジンをブラウザ内に保存します。サイトデータを削除すると消えます。
+- 最近開いた楽譜（最大 10 曲。MusicXML）・タイトル・ファイル名・テンポ・移調の設定と、すぐに起動するためのアプリ本体・読み取りエンジンをブラウザ内に保存します。サイトデータを削除すると消えます。
 - サイトは Cloudflare で配信しており、運用・セキュリティのために標準的なアクセスログ（IP アドレス、日時、アクセスしたページやファイル）が記録されます。閲覧数は Cookie を使わない Cloudflare Web Analytics で集計しています。
 - Cookie のバナーで「すべて同意」を選んだ場合に限り、Google アナリティクス（Cloudflare Zaraz 経由。Cloudflare のサーバーから IP アドレスの末尾を削って送信）でアプリの使われ方（見たページと時間、押したボタン、再生した時間、読み取ったファイルの種類・数・結果）を記録します。楽譜のタイトル・ファイル名・内容は送りません。選択はページ下の「Cookie の設定」から変えられます。
 

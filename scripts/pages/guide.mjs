@@ -29,7 +29,7 @@ export default {
 <ul>
   <li><b>A computer with Chrome or Edge (version 137 or later), an Android phone with Chrome (137 or later), or an iPhone with Safari (iOS 27.2 or later).</b> The reading engine needs a browser feature called JavaScript Promise Integration (JSPI); browsers without it show a message instead. Newer Firefox (153+) and Safari on a Mac or iPad (27+) also have it, but the app is tested only on Chrome and Edge on a computer, Safari on iPhone, and Chrome on Android.</li>
   <li><b>About 2 GB of free memory</b> while a page is being read. Close other heavy tabs if the computer is short of memory.</li>
-  <li><b>An internet connection the first time.</b> The app downloads its reading engine once (about 130 MB) and keeps it in the browser. After that it starts right away and also works offline.</li>
+  <li><b>An internet connection the first time.</b> The app downloads its reading engine once (about 130 MB) and keeps it in the browser. After that it starts right away.</li>
   <li><b>Printed sheet music</b> in standard notation. Handwritten music and tablature are not supported.</li>
 </ul>
 <p>The app is free and needs no account. The notes are read inside your browser, so your sheet music is never uploaded.</p>
@@ -135,7 +135,7 @@ ${shot("en", "app-export", "The buttons under the score: Share, Save MP3 (audio)
 <ul>
   <li><b>PC の Chrome か Edge（バージョン 137 以降）、Android の Chrome（137 以降）、または iPhone の Safari（iOS 27.2 以降）。</b>読み取りエンジンには JavaScript Promise Integration（JSPI）というブラウザの機能が必要で、この機能がないブラウザでは案内を表示します。新しい Firefox（153 以降）・Mac や iPad の Safari（27 以降）にもこの機能はありますが、動作を確認しているのは PC の Chrome・Edge、iPhone の Safari、Android の Chrome だけです。</li>
   <li><b>読み取り中に 2GB ほどの空きメモリ。</b>メモリが少ないときは、ほかの重いタブを閉じてください。</li>
-  <li><b>初回だけインターネット接続。</b>読み取りエンジン（約 130MB）を 1 回だけダウンロードしてブラウザに保存します。次からはすぐに始まり、オフラインでも使えます。</li>
+  <li><b>初回だけインターネット接続。</b>読み取りエンジン（約 130MB）を 1 回だけダウンロードしてブラウザに保存します。次からはすぐに始まります。</li>
   <li><b>印刷された五線譜。</b>手書きの楽譜とタブ譜には対応していません。</li>
 </ul>
 <p>無料で、登録も要りません。読み取りはブラウザの中で行うので、楽譜がアップロードされることはありません。</p>
