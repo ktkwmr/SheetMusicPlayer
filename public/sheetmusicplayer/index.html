@@ -1709,14 +1709,16 @@
           if (!xmls.length) throw { code: "no-staff" };
           SM = SM || await importApp("score-model.mjs");
           // The reader writes ties as slurs: turn them back into ties so held notes are not struck again.
-          // It also reads some plain notes as tuplet notes: make them plain where that fills the measure,
+          // It also reads some plain notes as tuplet notes: make them plain where that fills the measure (and some
+          // triplet quarters as plain ones: make them triplets where that fits the measure; it also leaves out the 3
+          // of many triplets: put it back),
           // and misses some <backup>s, which puts notes past the bar line: move them back. Its repeat signs
           // and 1st / 2nd endings are written so that :| goes back to the start: put them right.
           // Also: a measure of a voice the reader made too short (the notes after its last rest are moved to the end
           // of the measure), a time signature it saw where there is none (4/4 -> 16/16), and 1st / 2nd endings it
           // missed when the measure after :| starts like the :| measure, and a rest it wrote into a chord,
           // which OSMD cannot draw (score-model.mjs)
-          const xml = SM.slursToTies(SM.guessEndings(SM.fixRepeats(SM.fixShortRests(SM.fixSameLengthTimes(SM.fixVoiceOverflow(SM.fixStrayTuplets(SM.fixRestChords(SM.expandMultiRests(xmls.length > 1 ? F.mergeFragments(xmls) : xmls[0])))))))));
+          const xml = SM.addTupletBrackets(SM.slursToTies(SM.guessEndings(SM.fixRepeats(SM.fixShortRests(SM.fixSameLengthTimes(SM.fixVoiceOverflow(SM.fixPlainTriplets(SM.fixStrayTuplets(SM.fixRestChords(SM.expandMultiRests(xmls.length > 1 ? F.mergeFragments(xmls) : xmls[0])))))))))));
           showStatus(t("st.render"), {});
           const prev = state, now = Date.now();
           state = Object.assign({}, EMPTY, {
