@@ -482,6 +482,74 @@ export function fixVoiceOverflow(xml) {
   return changed ? new XMLSerializer().serializeToString(doc) : xml;
 }
 
+// ---------- A note of one voice put after a note of the other voice of its staff ----------
+// In a staff shared by two voices (soprano and alto of a choir score), when one voice has a dotted quarter and
+// an 8th and the other two quarters, the reader (homr) sometimes puts the 8th after the second quarter of the
+// other voice instead of after the dotted quarter: the 8th and the notes after it come an 8th late, and the
+// measure runs past the bar line ("Angels We Have Heard on High", measures 2, 4, 6 and 8: soprano C. B♭ A,
+// alto G E F). In a staff that runs past the bar line by d, try each note: move it and every later note of the
+// staff d earlier. A try is kept when the staff then ends on the bar line, the moved note starts where another
+// note of the staff ends (it follows that note, in its voice) and no voice gets new overlapping notes (notes
+// that already overlapped another one of their voice are let be: the reader put two voices in one there).
+// Done only when exactly one note works. Only for what the reader wrote.
+const overlapping = (gs) => {
+  const out = new Set();
+  for (const a of gs) for (const b of gs) {
+    if (a !== b && a.voice === b.voice && a.step > 0 && b.step > 0 && a.start < b.start + b.step - 1e-6 && b.start < a.start + a.step - 1e-6) out.add(a);
+  }
+  return out;
+};
+export function fixStaffShift(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  let changed = false;
+  for (const part of Array.from(doc.querySelectorAll("score-partwise > part"))) {
+    let divisions = 1, beats = 4, beatType = 4;
+    for (const m of kids(part, "measure")) {
+      for (const a of kids(m, "attributes")) {
+        if (text(a, "divisions")) divisions = +text(a, "divisions");
+        if (text(a, "time beats")) { beats = +text(a, "time beats"); beatType = +text(a, "time beat-type"); }
+      }
+      if (m.querySelector("multiple-rest")) continue;
+      const len = beats * 4 / beatType * divisions;
+      const { groups, tail } = measureGroups(m);
+      let moved = false;
+      for (const sg of byKey(groups, (g) => g.staff).values()) {
+        const end = sg.reduce((e, g) => Math.max(e, g.start + g.step), 0);
+        const d = end - len;
+        if (d < 1e-6 || d > len / 4 + 1e-6) continue;
+        const before = overlapping(sg);
+        const fits = [];
+        for (const n of sg) {
+          const at = n.start - d;
+          if (at < 1e-6 || n.step === 0) continue;
+          const prev = sg.filter((g) => g !== n && g.step > 0 && g.start < at && Math.abs(g.start + g.step - at) < 1e-6);
+          if (!prev.length) continue;
+          for (const p of prev) {
+            const trial = sg.map((g) => ({ g, start: g.start >= n.start - 1e-6 ? g.start - d : g.start, step: g.step, voice: g === n ? p.voice : g.voice }));
+            if (trial.some((t) => t.start + t.step > len + 1e-6)) continue;
+            const now = overlapping(trial);
+            if ([...now].some((t) => !before.has(t.g) && ![...now].some((u) => u !== t && u.voice === t.voice && before.has(u.g) &&
+              u.start < t.start + t.step - 1e-6 && t.start < u.start + u.step - 1e-6))) continue;
+            fits.push({ n, p, trial });
+          }
+        }
+        if (fits.length !== 1) continue;
+        const { n, p, trial } = fits[0];
+        for (const t of trial) t.g.start = t.start;
+        if (n.voice !== p.voice) {
+          n.voice = p.voice;
+          for (const el of n.els) { const v = kids(el, "voice")[0]; if (v) v.textContent = p.voice; }
+        }
+        moved = true;
+      }
+      if (!moved) continue;
+      writeGroups(doc, m, groups, tail);
+      changed = true;
+    }
+  }
+  return changed ? new XMLSerializer().serializeToString(doc) : xml;
+}
+
 // ---------- Triplet notes read as plain notes ----------
 // In a run of triplets (a quarter and an 8th under a 3), the reader (homr) sometimes reads the quarter
 // (or a quarter rest) as a plain one: it then gets 12 divisions instead of 8 and the measure comes out

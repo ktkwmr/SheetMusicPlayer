@@ -336,6 +336,28 @@ test("fixVoiceOverflow drops a made-up rest and places a pushed voice", () => {
   assert.equal(SM.fixVoiceOverflow(out), out);
 });
 
+test("fixStaffShift moves an 8th put after the other voice's quarter back after its dotted quarter", () => {
+  // Measure 2 of "Angels We Have Heard on High" (divisions 2): soprano C.(dotted quarter) B♭(8th) A(half),
+  // alto G E F, in one staff; bass [G D] [C C] [F C]. homr put the B♭ after the alto's E (at 4 instead of 3),
+  // so the half notes start at 5 and end past the bar line.
+  const n = (step, dur, voice, staff = 1, chord = false) => `<note>${chord ? "<chord/>" : ""}<pitch><step>${step}</step><octave>${staff === 1 ? 4 : 3}</octave></pitch><duration>${dur}</duration><voice>${voice}</voice><staff>${staff}</staff></note>`;
+  const body = n("G", 2, 1) + back(2) + n("C", 3, 2) + back(3) + n("G", 2, 5, 2) + n("D", 2, 5, 2, true) + n("E", 2, 1) + back(2) +
+    n("C", 2, 5, 2) + n("C", 2, 5, 2, true) + n("B", 1, 1) + back(1) + n("F", 4, 5, 2) + n("C", 4, 5, 2, true) + back(3) +
+    n("F", 4, 1) + n("A", 4, 1, 1, true);
+  const xml = `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>M</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves></attributes>${body}</measure></part></score-partwise>`;
+  assert.equal(SM.parseScore(xml).measures[0].flagged, true);
+  assert.equal(SM.fixVoiceOverflow(xml), xml);
+  const out = SM.fixStaffShift(xml);
+  const m = SM.parseScore(out);
+  assert.equal(m.measures[0].flagged, false);
+  const at = (t) => m.notes.filter((x) => x.track === t).map((x) => [x.start / 12, x.dur / 12]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  assert.deepEqual(at(0), [[0, 2], [0, 3], [2, 2], [3, 1], [4, 4], [4, 4]]);
+  assert.deepEqual(at(1), [[0, 2], [0, 2], [2, 2], [2, 2], [4, 4], [4, 4]]);
+  // The B♭ follows the soprano's C in its voice
+  assert.match(out, /<step>B<\/step><octave>4<\/octave><\/pitch><duration>1<\/duration><voice>2<\/voice>/);
+  assert.equal(SM.fixStaffShift(out), out);
+});
+
 const tupRest = (dur, { tm, voice = 1, staff = 1 } = {}) => `<note><rest/><duration>${dur}</duration><voice>${voice}</voice><type>quarter</type>` +
   (tm ? "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>" : "") + `<staff>${staff}</staff></note>`;
 
