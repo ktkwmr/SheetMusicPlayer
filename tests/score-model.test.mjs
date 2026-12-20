@@ -358,6 +358,20 @@ test("fixStaffShift moves an 8th put after the other voice's quarter back after 
   assert.equal(SM.fixStaffShift(out), out);
 });
 
+test("fixLineStartOctaves moves the first note of a line read an octave off", () => {
+  // "Angels We Have Heard on High", m. 8 | 9 (a new line): soprano A G F | C(half, read C6) D C B♭ A
+  const n = (step, oct, dur, alter = 0) => `<note><pitch><step>${step}</step>${alter ? `<alter>${alter}</alter>` : ""}<octave>${oct}</octave></pitch><duration>${dur}</duration><voice>1</voice><staff>1</staff></note>`;
+  const head = `<attributes><divisions>2</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>`;
+  const score = (sys) => `<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>M</part-name></score-part></part-list><part id="P1">` +
+    `<measure number="1">${head}${n("A", 4, 3)}${n("G", 4, 1)}${n("F", 4, 4)}</measure>` +
+    `<measure number="2">${sys ? '<print new-system="yes"/>' : ""}${n("C", 6, 4)}${n("D", 5, 1)}${n("C", 5, 1)}${n("B", 4, 1, -1)}${n("A", 4, 1)}</measure></part></score-partwise>`;
+  const out = SM.fixLineStartOctaves(score(true));
+  assert.deepEqual(SM.parseScore(out).notes.map((x) => x.midi), [69, 67, 65, 72, 74, 72, 70, 69]);
+  assert.equal(SM.fixLineStartOctaves(out), out);
+  // Not at the start of a line: left alone
+  assert.equal(SM.fixLineStartOctaves(score(false)), score(false));
+});
+
 const tupRest = (dur, { tm, voice = 1, staff = 1 } = {}) => `<note><rest/><duration>${dur}</duration><voice>${voice}</voice><type>quarter</type>` +
   (tm ? "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>" : "") + `<staff>${staff}</staff></note>`;
 

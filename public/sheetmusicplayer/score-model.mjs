@@ -550,6 +550,51 @@ export function fixStaffShift(xml) {
   return changed ? new XMLSerializer().serializeToString(doc) : xml;
 }
 
+// ---------- A note read an octave off at the start of a line ----------
+// The reader (homr) sometimes reads the first notes of a line an octave off ("Angels We Have Heard on High",
+// m. 9, the first measure of a line, after |:: soprano C6 for C5, alto F5 for F4). The first note of each voice
+// in the first measure of a line (<print new-system> or new-page) is moved an octave when it leaps 8 or more
+// semitones away from both the last note of its voice in the measure before and the next note of its voice, in
+// the same direction, and is then within a fifth of both (of the nearest note of a chord). Not an octave leap
+// there and back. The same rule as fixOctaveSlips in Part Practice Player's parts.mjs, which there is used for
+// every note of a sung part; here only where the reader slips, so leaps in piano music are left alone.
+// Only for what the reader wrote.
+const midiOf = (el) => (+text(el, "pitch octave") + 1) * 12 + STEP_PC[text(el, "pitch step")] + Math.round(+(text(el, "pitch alter") || 0));
+const pitched = (g) => !g.rest && g.step > 0 && g.els.every((el) => kids(el, "pitch").length);
+export function fixLineStartOctaves(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  let changed = false;
+  for (const part of Array.from(doc.querySelectorAll("score-partwise > part"))) {
+    let last = new Map();
+    for (const m of kids(part, "measure")) {
+      const { groups } = measureGroups(m);
+      const voices = byKey(groups.filter(pitched), (g) => g.staff + "/" + g.voice);
+      const lineStart = kids(m, "print").some((p) => p.getAttribute("new-system") === "yes" || p.getAttribute("new-page") === "yes");
+      if (lineStart) {
+        for (const [k, vg] of voices) {
+          vg.sort((a, b) => a.start - b.start);
+          const [g, after] = vg, before = last.get(k);
+          if (!before || !after || g.start > 1e-6 || g.els.length !== 1) continue;
+          const n = midiOf(g.els[0]);
+          const near = (grp) => grp.els.map(midiOf).reduce((b, x) => (Math.abs(x - n) < Math.abs(b - n) ? x : b));
+          const up = n - near(before), down = n - near(after);
+          if (Math.sign(up) !== Math.sign(down) || Math.abs(up) < 8 || Math.abs(down) < 8) continue;
+          if (Math.abs(up) === 12 && Math.abs(down) === 12) continue;
+          const to = n - 12 * Math.sign(up);
+          if (Math.abs(to - near(before)) > 7 || Math.abs(to - near(after)) > 7) continue;
+          const oct = g.els[0].querySelector("pitch > octave");
+          oct.textContent = String(+oct.textContent - Math.sign(up));
+          changed = true;
+        }
+      }
+      const next = new Map(last);
+      for (const [k, vg] of voices) next.set(k, vg.reduce((a, b) => (b.start >= a.start ? b : a)));
+      last = next;
+    }
+  }
+  return changed ? new XMLSerializer().serializeToString(doc) : xml;
+}
+
 // ---------- Triplet notes read as plain notes ----------
 // In a run of triplets (a quarter and an 8th under a 3), the reader (homr) sometimes reads the quarter
 // (or a quarter rest) as a plain one: it then gets 12 divisions instead of 8 and the measure comes out
