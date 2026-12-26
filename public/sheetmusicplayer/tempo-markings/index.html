@@ -33,6 +33,7 @@
     "url": "https://ktkwmr.com/sheetmusicplayer/tempo-markings/",
     "inLanguage": "en",
     "datePublished": "2026-10-24",
+    "dateModified": "2026-12-26",
     "author": {
       "@type": "Person",
       "name": "ktkwmr",
@@ -82,6 +83,7 @@
 
     main { max-width: 760px; margin: 0 auto; padding: 40px 16px 24px; }
     h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.35; letter-spacing: -0.01em; }
+    .byline { margin: 0 0 20px; color: var(--subtle); font-size: 13px; line-height: 1.6; }
     .lead { margin: 0 0 32px; color: var(--muted); font-size: 17px; }
     h2 { margin: 48px 0 12px; padding-top: 8px; font-size: 22px; line-height: 1.4; }
     h3 { margin: 32px 0 8px; font-size: 18px; line-height: 1.5; }
@@ -191,12 +193,14 @@
   <main>
     <article>
       <h1>Tempo markings and BPM: what Allegro, Andante, and Moderato mean</h1>
+      <p class="byline">Edited and checked by <a href="/about/">ktkwmr</a>, a software engineer who sings, plays guitar, and writes songs · Updated <time datetime="2026-12-26">December 26, 2026</time></p>
 <p class="lead">The speed of a piece is written at the top of the first page, either as an Italian word such as <i lang="it">Allegro</i>, as a metronome mark such as ♩ = 120, or both. This page lists the common words with their usual BPM and explains how to turn any marking into a number you can set on a metronome or in a player.</p>
 
 <nav class="toc" aria-label="Contents"><b>Contents</b><ol>
   <li><a href="#bpm">BPM and metronome marks</a></li>
   <li><a href="#chart">Tempo markings chart</a></li>
   <li><a href="#units">When the beat is not a quarter note</a></li>
+  <li><a href="#ms">The time between notes in milliseconds</a></li>
   <li><a href="#modifiers">Words that modify or change the tempo</a></li>
   <li><a href="#app">How this app sets the tempo</a></li>
 </ol></nav>
@@ -262,6 +266,25 @@
 </div>
 <p class="cap">A dotted note is 1.5 times the plain note: a dotted quarter is 1.5 quarter notes.</p>
 
+<h2 id="ms">The time between notes in milliseconds</h2>
+<p>Use this to match the delay time of an effect to a song, or to see how much less time a faster tempo leaves for each note (1000 ms = 1 second).</p>
+<p class="scroll-hint" aria-hidden="true">Scroll the table sideways →</p>
+<div class="table-wrap wide">
+<table>
+<thead><tr><th scope="col">Tempo</th><th scope="col">Quarter</th><th scope="col">8th</th><th scope="col">Triplet</th><th scope="col">16th</th></tr></thead>
+<tbody>
+<tr><th scope="row">♩ = 60</th><td class="num">1000</td><td class="num">500</td><td class="num">333</td><td class="num">250</td></tr>
+<tr><th scope="row">♩ = 80</th><td class="num">750</td><td class="num">375</td><td class="num">250</td><td class="num">188</td></tr>
+<tr><th scope="row">♩ = 100</th><td class="num">600</td><td class="num">300</td><td class="num">200</td><td class="num">150</td></tr>
+<tr><th scope="row">♩ = 120</th><td class="num">500</td><td class="num">250</td><td class="num">167</td><td class="num">125</td></tr>
+<tr><th scope="row">♩ = 140</th><td class="num">429</td><td class="num">214</td><td class="num">143</td><td class="num">107</td></tr>
+<tr><th scope="row">♩ = 160</th><td class="num">375</td><td class="num">188</td><td class="num">125</td><td class="num">94</td></tr>
+<tr><th scope="row">♩ = 180</th><td class="num">333</td><td class="num">167</td><td class="num">111</td><td class="num">83</td></tr>
+</tbody>
+</table>
+</div>
+<p class="cap">Rounded to the nearest millisecond.</p>
+
 <h2 id="modifiers">Words that modify or change the tempo</h2>
 <div class="table-wrap">
 <table class="text stack">
@@ -280,6 +303,8 @@
 </tbody>
 </table>
 </div>
+
+<p>To practice with one of these tempos, set it in <a href="/setlistmetronome/">Setlist Metronome</a>. It shows a tempo word for the BPM you set; because it gives every BPM exactly one word, its boundaries differ a little from the ranges above.</p>
 
 <h2 id="app">How this app sets the tempo</h2>
 <p>When you open a photo or PDF, the app looks at the top part of the first page for a metronome mark (the number after <code>=</code>) and uses it. If there is none, it looks for one of the words in the chart and uses the value in the "This app" column. If it finds neither, it plays at ♩ = 120. You can change the tempo at any time with −5 / +5, by typing a number, or with the slider (20–300).</p>
@@ -312,8 +337,8 @@
       </nav>
       <p class="meta">
         <span>Sheet Music Player · © 2026 ktkwmr</span>
-        <a href="/sheetmusicplayer/about/">About this site</a>
-        <a href="/sheetmusicplayer/privacy/">Privacy policy</a>
+        <a href="/about/">About</a>
+        <a href="/privacy/#sheetmusicplayer">Privacy policy</a>
         <a href="#" class="cookie-settings">Cookie settings</a>
         <a href="https://github.com/ktkwmr/SheetMusicPlayer" rel="noopener">Source code on GitHub</a>
         <a href="https://github.com/ktkwmr/SheetMusicPlayer/issues" rel="noopener">Feedback</a>
