@@ -3,6 +3,7 @@ import { shot, link } from "./parts.mjs";
 
 export default {
   slug: "fix-errors",
+  modified: "2026-11-23",
   published: "2026-10-24",
   en: {
     title: "How to Find and Fix Sheet Music Reading (OMR) Mistakes",

@@ -21,6 +21,7 @@ const SNIPPET = `
 
 export default {
   slug: "musicxml",
+  modified: "2026-11-10",
   published: "2026-10-24",
   en: {
     title: "What Is MusicXML? Opening .musicxml and .mxl Files in MuseScore",

@@ -80,6 +80,19 @@ const UNITS = [
   { sym: { en: "half note = 60", ja: "2分音符 = 60" }, en: "half note (2/2, cut time)", ja: "2分音符（2/2 拍子）", factor: 2, n: 60 },
   { sym: { en: "dotted half = 50", ja: "付点2分音符 = 50" }, en: "dotted half (fast 3/4, one beat per measure)", ja: "付点2分音符（速い 3/4 拍子を 1 小節 1 拍で）", factor: 3, n: 50 },
 ];
+// Time between notes in milliseconds (delay time of an effect, how much a faster tempo leaves you)
+const MS_BPMS = [60, 80, 100, 120, 140, 160, 180];
+function msTable(lang) {
+  const h = lang === "ja" ? ["テンポ", "4分音符", "8分音符", "3連符", "16分音符"] : ["Tempo", "Quarter", "8th", "Triplet", "16th"];
+  const rows = MS_BPMS.map((bpm) => `<tr><th scope="row">♩ = ${bpm}</th>${[1, 2, 3, 4].map((n) => `<td class="num">${Math.round(60000 / bpm / n)}</td>`).join("")}</tr>`);
+  return wideTable(lang, `<table>
+<thead><tr>${h.map((x) => `<th scope="col">${x}</th>`).join("")}</tr></thead>
+<tbody>
+${rows.join("\n")}
+</tbody>
+</table>`);
+}
+
 function unitTable(lang) {
   const ja = lang === "ja";
   const rows = UNITS.map((u) => `<tr><th scope="row">${typeof u.sym === "string" ? u.sym : u.sym[lang]}</th><td class="num">× ${u.factor}</td><td class="num">♩ = ${u.n * u.factor}</td><td class="wrap">${ja ? u.ja : u.en}</td></tr>`);
@@ -96,6 +109,7 @@ ${rows.join("\n")}
 
 export default {
   slug: "tempo-markings",
+  modified: "2026-12-26",
   published: "2026-10-24",
   en: {
     title: "Tempo Markings and BPM: Allegro, Andante, Moderato Chart",
@@ -109,6 +123,7 @@ export default {
   <li><a href="#bpm">BPM and metronome marks</a></li>
   <li><a href="#chart">Tempo markings chart</a></li>
   <li><a href="#units">When the beat is not a quarter note</a></li>
+  <li><a href="#ms">The time between notes in milliseconds</a></li>
   <li><a href="#modifiers">Words that modify or change the tempo</a></li>
   <li><a href="#app">How this app sets the tempo</a></li>
 </ol></nav>
@@ -129,6 +144,11 @@ ${termTable("en")}
 ${unitTable("en")}
 <p class="cap">A dotted note is 1.5 times the plain note: a dotted quarter is 1.5 quarter notes.</p>
 
+<h2 id="ms">The time between notes in milliseconds</h2>
+<p>Use this to match the delay time of an effect to a song, or to see how much less time a faster tempo leaves for each note (1000 ms = 1 second).</p>
+${msTable("en")}
+<p class="cap">Rounded to the nearest millisecond.</p>
+
 <h2 id="modifiers">Words that modify or change the tempo</h2>
 <div class="table-wrap">
 <table class="text stack">
@@ -147,6 +167,8 @@ ${unitTable("en")}
 </tbody>
 </table>
 </div>
+
+<p>To practice with one of these tempos, set it in <a href="/setlistmetronome/">Setlist Metronome</a>. It shows a tempo word for the BPM you set; because it gives every BPM exactly one word, its boundaries differ a little from the ranges above.</p>
 
 <h2 id="app">How this app sets the tempo</h2>
 <p>When you open a photo or PDF, the app looks at the top part of the first page for a metronome mark (the number after <code>=</code>) and uses it. If there is none, it looks for one of the words in the chart and uses the value in the "This app" column. If it finds neither, it plays at ♩ = ${DEFAULT_BPM}. You can change the tempo at any time with −5 / +5, by typing a number, or with the slider (${BPM_RANGE[0]}–${BPM_RANGE[1]}).</p>
@@ -170,6 +192,7 @@ ${unitTable("en")}
   <li><a href="#bpm">BPM とメトロノーム記号</a></li>
   <li><a href="#chart">速度記号の一覧</a></li>
   <li><a href="#units">拍が 4分音符でないとき</a></li>
+  <li><a href="#ms">音と音の間隔（ミリ秒）</a></li>
   <li><a href="#modifiers">速さを補ったり変えたりする言葉</a></li>
   <li><a href="#app">このアプリのテンポの決め方</a></li>
 </ol></nav>
@@ -190,6 +213,11 @@ ${termTable("ja")}
 ${unitTable("ja")}
 <p class="cap">付点の付いた音符は、元の音符の 1.5 倍の長さです（付点4分音符 = 4分音符 1.5 個）。</p>
 
+<h2 id="ms">音と音の間隔（ミリ秒）</h2>
+<p>エフェクターのディレイタイムを曲に合わせるときや、テンポが上がると 1 音ごとの時間がどれだけ短くなるかを知りたいときに使えます（1000 ミリ秒 = 1 秒）。</p>
+${msTable("ja")}
+<p class="cap">1 ミリ秒未満は四捨五入。</p>
+
 <h2 id="modifiers">速さを補ったり変えたりする言葉</h2>
 <div class="table-wrap">
 <table class="text stack">
@@ -208,6 +236,8 @@ ${unitTable("ja")}
 </tbody>
 </table>
 </div>
+
+<p>このテンポで練習するときは <a href="/setlistmetronome/ja/">Setlist Metronome</a> が使えます。設定した BPM に合う速度記号を表示しますが、どの BPM にも用語を 1 つだけ割り当てているため、区切りは上の表の範囲と少し違います。</p>
 
 <h2 id="app">このアプリのテンポの決め方</h2>
 <p>写真や PDF を開くと、アプリは 1 ページ目の上の部分からメトロノーム記号（「=」の後の数字）を探して、そのテンポで再生します。見つからなければ一覧の速度記号を探し、「このアプリ」の列の値を使います。どちらもなければ ♩ = ${DEFAULT_BPM} です。テンポは −5／+5、数字の入力、スライダー（${BPM_RANGE[0]}〜${BPM_RANGE[1]}）でいつでも変えられます。</p>

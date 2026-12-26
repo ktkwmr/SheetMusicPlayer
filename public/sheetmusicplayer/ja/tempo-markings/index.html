@@ -33,6 +33,7 @@
     "url": "https://ktkwmr.com/sheetmusicplayer/ja/tempo-markings/",
     "inLanguage": "ja",
     "datePublished": "2026-10-24",
+    "dateModified": "2026-12-26",
     "author": {
       "@type": "Person",
       "name": "ktkwmr",
@@ -82,6 +83,7 @@
 
     main { max-width: 760px; margin: 0 auto; padding: 40px 16px 24px; }
     h1 { margin: 0 0 12px; font-size: 30px; line-height: 1.35; letter-spacing: -0.01em; }
+    .byline { margin: 0 0 20px; color: var(--subtle); font-size: 13px; line-height: 1.6; }
     .lead { margin: 0 0 32px; color: var(--muted); font-size: 17px; }
     h2 { margin: 48px 0 12px; padding-top: 8px; font-size: 22px; line-height: 1.4; }
     h3 { margin: 32px 0 8px; font-size: 18px; line-height: 1.5; }
@@ -191,12 +193,14 @@
   <main>
     <article>
       <h1>速度記号の意味と BPM の目安（アレグロ・アンダンテ・モデラートなど）</h1>
+      <p class="byline">編集・確認：<a href="/ja/about/">ktkwmr</a>（歌・ギター・作曲をするソフトウェアエンジニア） · 更新日：<time datetime="2026-12-26">2026年12月26日</time></p>
 <p class="lead">曲の速さは、1 ページ目の上に <i lang="it">Allegro</i> のようなイタリア語（速度標語）か、♩ = 120 のようなメトロノーム記号、またはその両方で書かれています。このページでは、よく使う速度記号の意味と BPM の目安をまとめ、どんな指定でもメトロノームや再生アプリに入れる数字に直せるように説明します。</p>
 
 <nav class="toc" aria-label="目次"><b>目次</b><ol>
   <li><a href="#bpm">BPM とメトロノーム記号</a></li>
   <li><a href="#chart">速度記号の一覧</a></li>
   <li><a href="#units">拍が 4分音符でないとき</a></li>
+  <li><a href="#ms">音と音の間隔（ミリ秒）</a></li>
   <li><a href="#modifiers">速さを補ったり変えたりする言葉</a></li>
   <li><a href="#app">このアプリのテンポの決め方</a></li>
 </ol></nav>
@@ -262,6 +266,25 @@
 </div>
 <p class="cap">付点の付いた音符は、元の音符の 1.5 倍の長さです（付点4分音符 = 4分音符 1.5 個）。</p>
 
+<h2 id="ms">音と音の間隔（ミリ秒）</h2>
+<p>エフェクターのディレイタイムを曲に合わせるときや、テンポが上がると 1 音ごとの時間がどれだけ短くなるかを知りたいときに使えます（1000 ミリ秒 = 1 秒）。</p>
+<p class="scroll-hint" aria-hidden="true">表は横にスクロールできます →</p>
+<div class="table-wrap wide">
+<table>
+<thead><tr><th scope="col">テンポ</th><th scope="col">4分音符</th><th scope="col">8分音符</th><th scope="col">3連符</th><th scope="col">16分音符</th></tr></thead>
+<tbody>
+<tr><th scope="row">♩ = 60</th><td class="num">1000</td><td class="num">500</td><td class="num">333</td><td class="num">250</td></tr>
+<tr><th scope="row">♩ = 80</th><td class="num">750</td><td class="num">375</td><td class="num">250</td><td class="num">188</td></tr>
+<tr><th scope="row">♩ = 100</th><td class="num">600</td><td class="num">300</td><td class="num">200</td><td class="num">150</td></tr>
+<tr><th scope="row">♩ = 120</th><td class="num">500</td><td class="num">250</td><td class="num">167</td><td class="num">125</td></tr>
+<tr><th scope="row">♩ = 140</th><td class="num">429</td><td class="num">214</td><td class="num">143</td><td class="num">107</td></tr>
+<tr><th scope="row">♩ = 160</th><td class="num">375</td><td class="num">188</td><td class="num">125</td><td class="num">94</td></tr>
+<tr><th scope="row">♩ = 180</th><td class="num">333</td><td class="num">167</td><td class="num">111</td><td class="num">83</td></tr>
+</tbody>
+</table>
+</div>
+<p class="cap">1 ミリ秒未満は四捨五入。</p>
+
 <h2 id="modifiers">速さを補ったり変えたりする言葉</h2>
 <div class="table-wrap">
 <table class="text stack">
@@ -280,6 +303,8 @@
 </tbody>
 </table>
 </div>
+
+<p>このテンポで練習するときは <a href="/setlistmetronome/ja/">Setlist Metronome</a> が使えます。設定した BPM に合う速度記号を表示しますが、どの BPM にも用語を 1 つだけ割り当てているため、区切りは上の表の範囲と少し違います。</p>
 
 <h2 id="app">このアプリのテンポの決め方</h2>
 <p>写真や PDF を開くと、アプリは 1 ページ目の上の部分からメトロノーム記号（「=」の後の数字）を探して、そのテンポで再生します。見つからなければ一覧の速度記号を探し、「このアプリ」の列の値を使います。どちらもなければ ♩ = 120 です。テンポは −5／+5、数字の入力、スライダー（20〜300）でいつでも変えられます。</p>
@@ -312,8 +337,8 @@
       </nav>
       <p class="meta">
         <span>Sheet Music Player · © 2026 ktkwmr</span>
-        <a href="/sheetmusicplayer/ja/about/">運営者情報</a>
-        <a href="/sheetmusicplayer/ja/privacy/">プライバシーポリシー</a>
+        <a href="/ja/about/">運営者情報</a>
+        <a href="/ja/privacy/#sheetmusicplayer">プライバシーポリシー</a>
         <a href="#" class="cookie-settings">Cookie の設定</a>
         <a href="https://github.com/ktkwmr/SheetMusicPlayer" rel="noopener">GitHub のソースコード</a>
         <a href="https://github.com/ktkwmr/SheetMusicPlayer/issues" rel="noopener">ご意見・ご質問</a>

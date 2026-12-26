@@ -5,6 +5,7 @@ const HOMR = "https://github.com/liebharc/homr";
 
 export default {
   slug: "what-is-omr",
+  modified: "2026-10-25",
   published: "2026-10-24",
   en: {
     title: "What Is Optical Music Recognition (OMR) and How Does It Work?",
