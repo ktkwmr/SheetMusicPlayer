@@ -3,6 +3,7 @@ import { shot, link, DEFAULT_BPM, MAX_FILES, BPM_RANGE } from "./parts.mjs";
 
 export default {
   slug: "guide",
+  modified: "2026-12-08",
   published: "2026-10-24",
   en: {
     title: "How to Play Sheet Music from a Photo or PDF (Guide)",

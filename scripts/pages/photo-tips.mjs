@@ -55,6 +55,7 @@ check(R.perspective.match === 100 && R.small.match === 100, "perspective / small
 
 export default {
   slug: "photo-tips",
+  modified: "2026-11-07",
   published: "2026-10-24",
   en: {
     title: "How to Photograph or Scan Sheet Music for Better Recognition",
