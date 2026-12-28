@@ -37,9 +37,10 @@ export function shot(lang, name, alt, caption) {
   <figcaption>${caption}</figcaption>
 </figure>`;
 }
-export function image(file, w, h, alt, caption, cls = "shot") {
+// full: a larger file to open by tapping
+export function image(file, w, h, alt, caption, cls = "shot", full = file) {
   return `<figure class="${cls}">
-  <a href="${IMG}${file}"><img src="${IMG}${file}" width="${w}" height="${h}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"></a>
+  <a href="${IMG}${full}"><img src="${IMG}${file}" width="${w}" height="${h}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"></a>
   <figcaption>${caption}</figcaption>
 </figure>`;
 }

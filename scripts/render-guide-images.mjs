@@ -11,6 +11,10 @@
 // Requires Playwright (see scripts/render-og-image.mjs) and the app running with its headers:
 //   npx wrangler dev            (in another terminal)
 //   node scripts/render-guide-images.mjs [--base http://127.0.0.1:8787] [--only sheet|shots|photos]
+//   node scripts/render-guide-images.mjs --real <folder>
+//       Reads real photos of the printed sample score instead: <folder>/{clean,tilt,perspective,shadow,blur,small}.jpg
+//       → guide/img/real-*.webp, real-*-full.jpg and scripts/pages/data/real-photo-results.json. The photos are not in the repository.
+//       --images-only: only make the pictures again
 // Each run uses a new browser profile (no cached engine or Tesseract data). Reading takes about a minute
 // per picture, so the whole run takes 10–20 minutes. Run it again when the app's look changes.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -24,6 +28,7 @@ const { chromium } = await import("playwright").catch(() => import("playwright-c
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; };
 const BASE = arg("--base", "http://127.0.0.1:8787").replace(/\/$/, "") + "/sheetmusicplayer/";
 const ONLY = arg("--only", "");
+const REAL = arg("--real", "");
 const IMG = fileURLToPath(new URL("../public/sheetmusicplayer/guide/img/", import.meta.url));
 const DATA = fileURLToPath(new URL("./pages/data/", import.meta.url));
 mkdirSync(IMG, { recursive: true });
@@ -204,6 +209,7 @@ page.on("pageerror", (e) => console.error("pageerror:", e.message));
 
 const xml = sampleXml();
 const sheet = await renderSheet(page, xml);
+if (REAL) { await realPhotos(REAL); await browser.close(); process.exit(0); }
 await webp(page, sheet, "sample-score.webp", { width: 900 });
 if (ONLY === "sheet") { await browser.close(); process.exit(0); }
 
@@ -281,6 +287,78 @@ async function shots(lang) {
   await app.close();
 }
 
+// A picture file as a PNG, upright (the browser applies the EXIF rotation)
+async function toPng(jpg) { return Buffer.from(await page.evaluate(async (b64) => {
+  const img = new Image(); img.src = "data:image/jpeg;base64," + b64; await img.decode();
+  const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext("2d").drawImage(img, 0, 0);
+  return c.toDataURL("image/png").split(",")[1];
+}, jpg.toString("base64")), "base64"); }
+
+// A WebP with only its picture data: no Exif (place, time, camera), XMP, or color profile
+function bareWebp(b) {
+  for (let i = 12; i + 8 <= b.length;) {
+    const size = b.readUInt32LE(i + 4), end = i + 8 + size + (size & 1);
+    if (/^VP8[ L]$/.test(b.toString("latin1", i, i + 4))) {
+      const head = Buffer.from("RIFF\0\0\0\0WEBP", "latin1");
+      head.writeUInt32LE(4 + end - i, 4);
+      return Buffer.concat([head, b.subarray(i, end)]);
+    }
+    i = end;
+  }
+  throw new Error("bareWebp: no picture data");
+}
+
+// The same JPEG picture data without Exif (place, time, camera), XMP, or comments. Not compressed again: that changes
+// what the app reads. Kept: the color profile, and which way up the picture is (as an Exif with that one value)
+function bareJpeg(b) {
+  const keep = [];
+  let i = 2, turn = 1;
+  while (b[i + 1] !== 0xda) {
+    if (b[i] !== 0xff) throw new Error("bareJpeg: unexpected data");
+    const type = b[i + 1], end = i + 2 + b.readUInt16BE(i + 2), body = b.subarray(i + 4, end);
+    if (type === 0xe1 && body.toString("latin1", 0, 4) === "Exif") turn = orientation(body.subarray(6));
+    const app = type >= 0xe0 && type <= 0xef, icc = type === 0xe2 && body.toString("latin1", 0, 11) === "ICC_PROFILE";
+    if ((!app && type !== 0xfe) || type === 0xe0 || type === 0xee || icc) keep.push(b.subarray(i, end));
+    i = end;
+  }
+  const exif = turn === 1 ? [] : [Buffer.from([0xff, 0xe1, 0, 34, ...Buffer.from("Exif\0\0MM\0*\0\0\0\b\0\x01\x01\x12\0\x03\0\0\0\x01\0", "latin1"), turn, 0, 0, 0, 0, 0, 0])];
+  const end = b.lastIndexOf(Buffer.from([0xff, 0xd9])) + 2; // nothing after the picture
+  return Buffer.concat([b.subarray(0, 2), ...exif, ...keep, b.subarray(i, end)]);
+}
+function orientation(t) {
+  const le = t.toString("latin1", 0, 2) === "II", u16 = (o) => (le ? t.readUInt16LE(o) : t.readUInt16BE(o)), at = le ? t.readUInt32LE(4) : t.readUInt32BE(4);
+  for (let k = 0; k < u16(at); k++) if (u16(at + 2 + k * 12) === 0x0112) return u16(at + 10 + k * 12);
+  return 1;
+}
+
+// ---------- Real photos of the printed page: read each one as it is and compare ----------
+async function realPhotos(dir) {
+  const app = await context.newPage();
+  await app.goto(BASE + "?lang=en");
+  await app.waitForSelector("#fileBtn");
+  const results = {};
+  for (const name of Object.keys(VARIANTS)) {
+    const jpg = readFileSync(`${dir.replace(/\/$/, "")}/${name}.jpg`);
+    // The very picture data the app reads (opened by tapping), and a smaller one for the page
+    writeFileSync(IMG + `real-${name}-full.jpg`, bareJpeg(jpg));
+    await webp(page, await toPng(jpg), `real-${name}.webp`, { width: 720, quality: 0.85 });
+    writeFileSync(IMG + `real-${name}.webp`, bareWebp(readFileSync(IMG + `real-${name}.webp`)));
+    if (process.argv.includes("--images-only")) continue;
+    const r = await readInApp(app, name + ".jpg", jpg, "image/jpeg");
+    results[name] = r.error ? { error: true, message: r.error } : { ...compare(xml, r.xml), bpm: r.bpm, tempoSource: r.tempoSource };
+    if (r.xml && process.env.KEEP_XML) writeFileSync(`${process.env.KEEP_XML}/${name}.musicxml`, r.xml);
+    console.log(name, results[name]);
+  }
+  await app.close();
+  if (process.argv.includes("--images-only")) return;
+  writeFileSync(DATA + "real-photo-results.json", JSON.stringify({
+    note: "Generated by scripts/render-guide-images.mjs --real. Do not edit.",
+    results,
+  }, null, 2) + "\n");
+  console.log("Wrote scripts/pages/data/real-photo-results.json");
+}
+
 // ---------- Photo variants: read each one and compare ----------
 async function photos() {
   const app = await context.newPage();
@@ -290,13 +368,7 @@ async function photos() {
   for (const name of Object.keys(VARIANTS)) {
     const jpg = await makeVariant(page, sheet, name);
     // A small picture of the variant for the article
-    const png = await page.evaluate(async (b64) => {
-      const img = new Image(); img.src = "data:image/jpeg;base64," + b64; await img.decode();
-      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
-      c.getContext("2d").drawImage(img, 0, 0);
-      return c.toDataURL("image/png").split(",")[1];
-    }, jpg.toString("base64"));
-    await webp(page, Buffer.from(png, "base64"), `photo-${name}.webp`, { width: 360, quality: 0.8 });
+    await webp(page, await toPng(jpg), `photo-${name}.webp`, { width: 360, quality: 0.8 });
     const t0 = Date.now();
     const r = await readInApp(app, name + ".jpg", jpg, "image/jpeg");
     const secs = Math.round((Date.now() - t0) / 1000);
