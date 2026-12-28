@@ -54,10 +54,11 @@ ${rows.join("\n")}
 </div>`;
 }
 
-// Heights of guide/img/real-*.webp (360 px wide)
+// Heights of guide/img/real-*.webp shown 360 px wide (the files are 720 px wide; real-*-full.jpg is the very
+// picture the app read)
 const REAL_H = { clean: 509, tilt: 480, perspective: 382, shadow: 480, blur: 512, small: 511 };
 const gallery = (lang, R, LABEL, prefix) => `<div class="gallery">
-${ORDER.map((k) => image(`${prefix}-${k}.webp`, 360, prefix === "real" ? REAL_H[k] : 509, LABEL[k][lang], `${LABEL[k][lang]}${lang === "ja" ? "：" : ": "}${R[k].match}%`, "shot small")).join("\n")}
+${ORDER.map((k) => image(`${prefix}-${k}.webp`, 360, prefix === "real" ? REAL_H[k] : 509, LABEL[k][lang], `${LABEL[k][lang]}${lang === "ja" ? "：" : ": "}${R[k].match}%`, "shot small", prefix === "real" ? `real-${k}-full.jpg` : undefined)).join("\n")}
 </div>`;
 
 const worstTilt = R.tilt.match, worstBlur = R.blur.match;
@@ -106,7 +107,7 @@ ${resultTable("en", R, LABEL)}
 </ul>
 
 <h2 id="real">The same page, really photographed</h2>
-<p>Pictures made on a computer are tidier than real ones, so we printed the page on A4 paper and photographed it with a phone in six ways. The app was given the photos as they are below, with the tilt, the shadow, and the background left in.</p>
+<p>Pictures made on a computer are tidier than real ones, so we printed the page on A4 paper and photographed it with a phone in six ways. The tilt, the shadow, and the background were left in. The pictures on this page are reduced; tap one to open the very picture the app read (about 1,500 to 2,400 pixels wide).</p>
 ${gallery("en", REAL, REAL_LABEL, "real")}
 ${resultTable("en", REAL, REAL_LABEL)}
 <ul>
@@ -165,7 +166,7 @@ ${resultTable("ja", R, LABEL)}
 </ul>
 
 <h2 id="real">印刷して、実際に撮った写真では</h2>
-<p>パソコンで作った画像は、実際の写真より整っています。そこで同じ楽譜を A4 の紙に印刷し、スマホで 6 通りに撮りました。傾きも影も背景も写ったまま、下の写真をアプリで読み取っています。</p>
+<p>パソコンで作った画像は、実際の写真より整っています。そこで同じ楽譜を A4 の紙に印刷し、スマホで 6 通りに撮りました。傾きも影も背景も写ったまま、アプリで読み取っています。ページに並べた写真は縮小したものです。タップすると、読み取りに使った画像そのもの（横幅およそ 1,500〜2,400 ピクセル）が開きます。</p>
 ${gallery("ja", REAL, REAL_LABEL, "real")}
 ${resultTable("ja", REAL, REAL_LABEL)}
 <ul>
