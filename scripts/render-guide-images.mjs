@@ -251,8 +251,8 @@ async function shots(lang) {
 
   // The buttons under the tempo: loop over measures 1–4 with the metronome, playing
   await app.click("#loopBtn");
-  for (const m of ["1", "4"]) {
-    const box = await app.locator(`#score .vf-measure[id="${m}"]`).first().boundingBox();
+  for (const m of [1, 4]) {
+    const box = await app.locator(`#score .vf-measure[id="osmd-m${m - 1}-0"]`).first().boundingBox();
     await app.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
   }
   await app.click("#metroBtn");
